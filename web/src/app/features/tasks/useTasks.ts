@@ -56,6 +56,22 @@ onSessionCacheReset(() => {
   error.value = null
 })
 
+// O app pode ficar aberto de um domingo para segunda: ao voltar o foco, "hoje" acompanha o
+// calendário local, senão a conclusão feita no domingo seria enviada com o dia/de semana errados.
+if (typeof window !== 'undefined') {
+  const syncToday = () => {
+    const current = dayKey(new Date())
+    if (current === todayKey.value) return
+    const previousToday = todayKey.value
+    todayKey.value = current
+    if (selectedDay.value === previousToday) selectedDay.value = current
+  }
+  window.addEventListener('focus', syncToday)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncToday()
+  })
+}
+
 export function useTasks() {
   const { t } = useI18n()
 
@@ -483,9 +499,8 @@ const nextStatus = (status: TaskStatus): TaskStatus => (status === 'DONE' ? 'PEN
     const day = targetDay.value
     error.value = null
 
-    // O back recusa `completionDate` futuro, e sem `startDate`/`endDate` recusa qualquer data
-    // explícita. Nesses casos a conclusão cairia no dia atual, o que silenciosamente marcaria
-    // outro dia do que o usuário escolheu — então avisamos em vez de mandar a chamada.
+    // O back recusa `completionDate` futuro e dias fora da recorrência — avisamos antes de
+    // chamar em vez de deixar a conclusão cair num dia diferente do que o usuário escolheu.
     if (isRecurringType(current.type)) {
       if (day > todayKey.value) {
         error.value = t('taskCompletionFuture')
@@ -495,23 +510,16 @@ const nextStatus = (status: TaskStatus): TaskStatus => (status === 'DONE' ? 'PEN
         error.value = t('taskCompletionNotScheduled')
         return
       }
-      // Sem intervalo o back só conclui o dia corrente, então marcar outro dia é impossível —
-      // mas marcar *hoje* continua valendo, mesmo com um dia selecionado no calendário.
-      if (day !== todayKey.value && !(current.startDate || current.endDate)) {
-        error.value = t('taskCompletionNoRange')
-        return
-      }
     }
 
     const wasDone = isDone(current)
     const next = nextStatus(wasDone ? 'DONE' : 'PENDING')
     const previous = { ...current }
 
-    // Otimismo: numa recorrente o que muda é a lista de dias concluídos, porque é ela que pinta o
-    // calendário. O back só aceita `completionDate` quando a task tem `startDate`/`endDate`
-    // (sem intervalo ele rejeita qualquer data), então nesse caso deixa o dia corrente implícito.
-    // Numa UNIQUE o dia vai como `completedDate`: concluída, o calendário mostra a task só ali.
-    const completionDate = isRecurringType(current.type) ? ((current.startDate || current.endDate) ? day : null) : day
+    // O dia escolhido vai explícito para o back: sem `completionDate` ele usa o "hoje" do
+    // servidor, que já pode ser segunda (UTC) quando o usuário conclui no domingo à noite — e a
+    // conclusão escorregava para a semana seguinte.
+    const completionDate = day
     const optimistic: Task = {
       ...current,
       status: next,

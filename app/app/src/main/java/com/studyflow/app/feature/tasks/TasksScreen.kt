@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studyflow.app.core.i18n.LocalStrings
 import com.studyflow.app.core.ui.components.CheckSquare
@@ -107,6 +109,8 @@ private const val MAX_DETAILS_LENGTH = 2000
 fun TasksScreen() {
     val vm: TasksViewModel = appViewModel { TasksViewModel(it.tasksRepository, it.projectsRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
+    // Se o app ficou aberto de um dia para o outro, "hoje" acompanha o calendário do aparelho.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.syncToday() }
     val s = LocalStrings.current
 
     val context = LocalContext.current

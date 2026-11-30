@@ -37,6 +37,10 @@
   as pendências dos demais dias somem e só ficam visíveis os dias concluídos. Na semana
   seguinte o progresso zera.
 - A data de conclusão não pode estar no futuro nem fora do intervalo início/fim.
+- Os clientes **sempre** enviam `completionDate` explícito com o dia escolhido (mesmo em
+  recorrente sem intervalo): sem ele o servidor usaria o "hoje" dele, que perto da
+  meia-noite (UTC) pode ser o dia seguinte e jogar a conclusão de domingo na semana
+  seguinte. A semana do calendário e das metas começa na segunda em todos os clientes.
 - Data de início padrão = hoje. A listagem padrão cobre hoje até +7 dias.
 - A tarefa pode referenciar projeto/etapa (opcional, por UUID entre serviços).
 - Detalhes: texto livre (até 2000 caracteres) para anotações e links de aulas; a listagem

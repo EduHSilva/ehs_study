@@ -136,6 +136,23 @@ class TasksViewModel(
         viewModelScope.launch { refreshInternal() }
     }
 
+    /**
+     * Recalcula "hoje" ao voltar do segundo plano: o app pode ter ficado aberto de um domingo
+     * para segunda, e concluir com a data antiga contaria a tarefa na semana errada.
+     */
+    fun syncToday() {
+        val today = LocalDate.now().toString()
+        val state = _state.value
+        if (state.todayKey == today) return
+        _state.update {
+            it.copy(
+                todayKey = today,
+                selectedDay = if (it.selectedDay == it.todayKey) today else it.selectedDay,
+            )
+        }
+        applyFilter()
+    }
+
     private suspend fun refreshInternal() {
         _state.update { it.copy(pageLoading = true, errorKey = null) }
         try {
@@ -538,7 +555,7 @@ class TasksViewModel(
         val day = current.targetDay
         val today = current.todayKey
 
-        // O back recusa `completionDate` futuro e, sem intervalo, recusa qualquer data explícita.
+        // O back recusa `completionDate` futuro e dias fora da recorrência.
         if (task.type != TaskType.UNIQUE) {
             if (day > today) {
                 _state.update { it.copy(errorKey = "taskCompletionFuture") }
@@ -548,22 +565,14 @@ class TasksViewModel(
                 _state.update { it.copy(errorKey = "taskCompletionNotScheduled") }
                 return
             }
-            if (day != today && task.startDate.isNullOrBlank() && task.endDate.isNullOrBlank()) {
-                _state.update { it.copy(errorKey = "taskCompletionNoRange") }
-                return
-            }
         }
 
         val wasDone = isDone(task, current)
         val next = if (wasDone) TaskStatus.PENDING else TaskStatus.DONE
         val previous = task
-        // Numa recorrente o que muda é a lista de dias concluídos; sem intervalo o back recusa uma
-        // data explícita. Numa UNIQUE o dia vai como `completionDate`, que vira o `completedDate`.
-        val completionDate = if (task.type != TaskType.UNIQUE) {
-            if (!task.startDate.isNullOrBlank() || !task.endDate.isNullOrBlank()) day else null
-        } else {
-            day
-        }
+        // O dia escolhido vai explícito: sem `completionDate` o back usa o "hoje" dele, que já
+        // pode ser segunda (UTC) quando o usuário conclui no domingo à noite.
+        val completionDate = day
 
         val optimistic = task.copy(
             status = next,

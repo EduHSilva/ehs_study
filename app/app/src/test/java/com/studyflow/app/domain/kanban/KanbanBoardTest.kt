@@ -146,7 +146,7 @@ class KanbanBoardTest {
         val move = KanbanBoard.planTaskMove(unique, TaskColumn.DELAYED, today, now)!!
 
         assertEquals(TaskStatus.DELAYED, move.status)
-        assertNull(move.completionDate)
+        assertEquals(today, move.completionDate)
         assertNull(move.optimistic.completedDate)
     }
 
@@ -168,7 +168,7 @@ class KanbanBoardTest {
     }
 
     @Test
-    fun `mover diaria sem intervalo nao envia completionDate`() {
+    fun `mover diaria sem intervalo envia o dia explicito`() {
         val daily = task(
             id = "diaria",
             type = TaskType.DAILY,
@@ -179,7 +179,7 @@ class KanbanBoardTest {
         val move = KanbanBoard.planTaskMove(daily, TaskColumn.DONE, today, now)!!
 
         assertEquals(TaskStatus.DONE, move.status)
-        assertNull(move.completionDate)
+        assertEquals(today, move.completionDate)
         assertEquals(listOf(today), move.optimistic.dailyCompletions.map { it.completionDate })
     }
 

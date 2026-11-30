@@ -55,6 +55,13 @@ class KanbanViewModel(
         load()
     }
 
+    /** Recalcula "hoje" ao voltar do segundo plano; as colunas derivam do dia atual. */
+    fun syncToday() {
+        val today = LocalDate.now().toString()
+        if (_state.value.todayKey == today) return
+        _state.update { it.copy(todayKey = today) }
+    }
+
     fun load(silent: Boolean = false) {
         viewModelScope.launch {
             if (silent) {

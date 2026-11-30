@@ -110,11 +110,9 @@ object KanbanBoard {
             TaskColumn.DONE -> TaskStatus.DONE
             TaskColumn.PENDING -> TaskStatus.PENDING
         }
-        val completionDate = if (task.type == TaskType.DAILY) {
-            if (!task.startDate.isNullOrBlank() || !task.endDate.isNullOrBlank()) today else null
-        } else {
-            if (column == TaskColumn.DELAYED) null else today
-        }
+        // O dia vai explícito: sem `completionDate` o back usa o "hoje" dele, que já pode ser
+        // segunda (UTC) quando o usuário conclui no domingo à noite.
+        val completionDate = today
 
         val optimistic = task.copy(
             status = status,

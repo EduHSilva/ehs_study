@@ -386,7 +386,6 @@ private val ptBr: Map<String, String> = mapOf(
     "taskRangeInverted" to "O início não pode ser depois do prazo",
     "taskDailyDone" to "dias concluídos",
     "taskCompletionFuture" to "Não dá para concluir uma tarefa diária em um dia futuro.",
-    "taskCompletionNoRange" to "Esta tarefa diária não tem período definido, então só dá para concluir o dia de hoje.",
     "taskDailyDoneCount" to "{count} dia(s) concluído(s)",
 
     "notesLoadFailed" to "Não foi possível carregar suas anotações.",
@@ -785,7 +784,6 @@ private val en: Map<String, String> = mapOf(
     "taskRangeInverted" to "Start cannot be after the due date",
     "taskDailyDone" to "days completed",
     "taskCompletionFuture" to "A daily task cannot be completed on a future day.",
-    "taskCompletionNoRange" to "This daily task has no period defined, so only today can be completed.",
     "taskDailyDoneCount" to "{count} completed day(s)",
 
     "notesLoadFailed" to "Could not load your notes.",

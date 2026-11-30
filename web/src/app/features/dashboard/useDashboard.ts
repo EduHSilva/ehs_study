@@ -82,10 +82,11 @@ export function useDashboard() {
     savingTaskId.value = id
     const previous = { ...item }
     item.status = item.status === 'DONE' ? 'PENDING' : 'DONE'
-    // O dia vem do calendário local, como na tela de tarefas: sem isso a conclusão dependeria do
-    // fuso do servidor e, perto da meia-noite, cairia no dia seguinte.
+    // O dia vai explícito para o back: sem isso ele usaria o "hoje" do servidor, que já pode ser
+    // segunda (UTC) quando o usuário conclui no domingo à noite, e a conclusão contaria para a
+    // semana seguinte. O dia vem do calendário local, como na tela de tarefas.
     const day = dayKey(new Date())
-    const completionDate = item.type === 'DAILY' ? ((item.startDate || item.endDate) ? day : null) : day
+    const completionDate = day
     try {
       Object.assign(item, await updateTask({ ...item, completionDate }))
     } catch { Object.assign(item, previous); error.value = t('taskSaveFailed') } finally { savingTaskId.value = null }

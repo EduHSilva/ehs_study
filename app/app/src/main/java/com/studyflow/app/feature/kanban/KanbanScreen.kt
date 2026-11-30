@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studyflow.app.core.i18n.LocalStrings
 import com.studyflow.app.core.ui.components.ErrorBanner
@@ -102,6 +104,8 @@ private fun projectColumnLabelKey(column: ProjectColumn): String = when (column)
 fun KanbanScreen() {
     val vm: KanbanViewModel = appViewModel { KanbanViewModel(it.tasksRepository, it.projectsRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
+    // Se o app ficou aberto de um dia para o outro, "hoje" acompanha o calendário do aparelho.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.syncToday() }
     val s = LocalStrings.current
     val haptics = LocalHapticFeedback.current
 

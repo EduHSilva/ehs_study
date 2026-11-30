@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from '../../composables/useI18n'
 import { onSessionCacheReset } from '../../composables/useSessionCache'
 import { getProjects, updateProject } from '../projects/projects.api'
@@ -58,6 +58,18 @@ export function useKanban() {
   const entity = ref<KanbanEntity>('tasks')
   const savingId = ref<string | null>(null)
   const todayKey = ref(dayKey(new Date()))
+
+  // A tela pode ficar aberta de um dia para o outro: ao voltar o foco, o "hoje" do quadro
+  // acompanha o calendário local (senão concluir no domingo à noite herdaria a segunda).
+  const syncToday = () => { todayKey.value = dayKey(new Date()) }
+  onMounted(() => {
+    window.addEventListener('focus', syncToday)
+    document.addEventListener('visibilitychange', syncToday)
+  })
+  onUnmounted(() => {
+    window.removeEventListener('focus', syncToday)
+    document.removeEventListener('visibilitychange', syncToday)
+  })
 
   // O atraso é derivado do prazo no backend: só faz sentido mover para DELAYED quando a tarefa
   // já venceu. DAILY nunca tem atraso.
@@ -161,11 +173,9 @@ export function useKanban() {
     const status: TaskStatus = column === 'DELAYED'
       ? 'DELAYED'
       : column === 'WORKING' ? 'WORKING' : done ? 'DONE' : 'PENDING'
-    // O back só aceita `completionDate` explícito numa DAILY quando ela tem intervalo; sem ele,
-    // o dia corrente fica implícito. Numa UNIQUE o dia acompanha a conclusão/reação.
-    const completionDate = task.type === 'DAILY'
-      ? ((task.startDate || task.endDate) ? today : null)
-      : (column === 'DELAYED' ? null : today)
+    // O dia vai explícito para o back: sem `completionDate` ele usa o "hoje" do servidor, que já
+    // pode ser segunda (UTC) quando o usuário conclui no domingo à noite.
+    const completionDate = today
 
     const optimistic: Task = {
       ...task,

@@ -105,13 +105,9 @@ class DashboardViewModel(
         val today = LocalDate.now().toString()
         val done = StudyCalendar.isTaskDone(task, today)
         val next = if (done) TaskStatus.PENDING else TaskStatus.DONE
-        // Mesmo dia local que a tela de tarefas: sem uma DAILY com intervalo o back recusa a data
-        // explícita; nas demais o dia vai como `completionDate`.
-        val completionDate = if (task.type == TaskType.DAILY) {
-            if (!task.startDate.isNullOrBlank() || !task.endDate.isNullOrBlank()) today else null
-        } else {
-            today
-        }
+        // O dia vai explícito: sem `completionDate` o back usa o "hoje" dele, que já pode ser
+        // segunda (UTC) quando o usuário conclui no domingo à noite.
+        val completionDate = today
         replaceTask(
             task.copy(
                 status = next,
