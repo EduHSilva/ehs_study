@@ -11,6 +11,7 @@ import PomodoroPage from './app/pages/PomodoroPage.vue'
 import NotesPage from './app/pages/NotesPage.vue'
 import TasksPage from './app/pages/TasksPage.vue'
 import KanbanPage from './app/pages/KanbanPage.vue'
+import FlashcardsPage from './app/pages/FlashcardsPage.vue'
 import ProjectsPage from './app/pages/ProjectsPage.vue'
 import ReviewPage from './app/pages/ReviewPage.vue'
 import ProfilePage from './app/pages/ProfilePage.vue'
@@ -20,6 +21,7 @@ import { useNotes } from './app/features/notes/useNotes'
 import { usePomodoro } from './app/features/pomodoro/usePomodoro'
 import { useTasks } from './app/features/tasks/useTasks'
 import { useKanban } from './app/features/kanban/useKanban'
+import { useFlashcards } from './app/features/flashcards/useFlashcards'
 import { useProjects } from './app/features/projects/useProjects'
 
 const { isAuthenticated, initAuth } = useAuth()
@@ -32,6 +34,7 @@ const pageTitles: Record<string, string> = {
   notes: 'Notas',
   tasks: 'Tarefas',
   kanban: 'Kanban',
+  flashcards: 'Flashcards',
   projects: 'Projetos e cursos',
   review: 'Revisão',
   profile: 'Perfil'
@@ -45,6 +48,7 @@ const pages: Record<AppPage, Component> = {
   notes: NotesPage,
   tasks: TasksPage,
   kanban: KanbanPage,
+  flashcards: FlashcardsPage,
   projects: ProjectsPage,
   review: ReviewPage,
   profile: ProfilePage
@@ -65,6 +69,7 @@ const prefetchers: Partial<Record<AppPage, () => void>> = {
   notes: () => void useNotes().load(),
   tasks: () => void useTasks().load(),
   kanban: () => void useKanban().load(),
+  flashcards: () => void useFlashcards().load(),
   projects: () => void useProjects().load()
 }
 const prefetched = new Set<AppPage>()
