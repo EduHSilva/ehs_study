@@ -12,6 +12,7 @@ import NotesPage from './app/pages/NotesPage.vue'
 import TasksPage from './app/pages/TasksPage.vue'
 import KanbanPage from './app/pages/KanbanPage.vue'
 import FlashcardsPage from './app/pages/FlashcardsPage.vue'
+import SimulationPage from './app/pages/SimulationPage.vue'
 import ProjectsPage from './app/pages/ProjectsPage.vue'
 import ReviewPage from './app/pages/ReviewPage.vue'
 import ProfilePage from './app/pages/ProfilePage.vue'
@@ -35,6 +36,7 @@ const pageTitles: Record<string, string> = {
   tasks: 'Tarefas',
   kanban: 'Kanban',
   flashcards: 'Flashcards',
+  simulation: 'Simulado IA',
   projects: 'Projetos e cursos',
   review: 'Revisão',
   profile: 'Perfil'
@@ -49,6 +51,7 @@ const pages: Record<AppPage, Component> = {
   tasks: TasksPage,
   kanban: KanbanPage,
   flashcards: FlashcardsPage,
+  simulation: SimulationPage,
   projects: ProjectsPage,
   review: ReviewPage,
   profile: ProfilePage
@@ -70,6 +73,7 @@ const prefetchers: Partial<Record<AppPage, () => void>> = {
   tasks: () => void useTasks().load(),
   kanban: () => void useKanban().load(),
   flashcards: () => void useFlashcards().load(),
+  simulation: () => void useNotes().load(),
   projects: () => void useProjects().load()
 }
 const prefetched = new Set<AppPage>()

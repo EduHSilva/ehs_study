@@ -1,8 +1,8 @@
 import { ref } from 'vue'
 
-export type AppPage = 'dashboard' | 'pomodoro' | 'notes' | 'tasks' | 'kanban' | 'flashcards' | 'projects' | 'review' | 'profile'
+export type AppPage = 'dashboard' | 'pomodoro' | 'notes' | 'tasks' | 'kanban' | 'flashcards' | 'simulation' | 'projects' | 'review' | 'profile'
 
-const APP_PAGES: AppPage[] = ['dashboard', 'pomodoro', 'notes', 'tasks', 'kanban', 'flashcards', 'projects', 'review', 'profile']
+const APP_PAGES: AppPage[] = ['dashboard', 'pomodoro', 'notes', 'tasks', 'kanban', 'flashcards', 'simulation', 'projects', 'review', 'profile']
 
 const isAppPage = (value: string): value is AppPage => (APP_PAGES as string[]).includes(value)
 
