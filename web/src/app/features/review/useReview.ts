@@ -1,52 +1,40 @@
 import { ref } from 'vue'
 import { useI18n } from '../../composables/useI18n'
-import { onSessionCacheReset } from '../../composables/useSessionCache'
-import { getReviewReport } from './review.api'
+import { analyzeReviewFile, analyzeReviewUrl } from './review.api'
 import type { ReviewReport } from './types'
-
-// Cache de módulo: o relatório não muda a cada visita, então volta na hora e revalida depois.
-const report = ref<ReviewReport | null>(null)
-const loading = ref(true)
-const error = ref<string | null>(null)
-let loaded = false
-let inFlight: Promise<void> | null = null
-let cacheEpoch = 0
-
-onSessionCacheReset(() => {
-  cacheEpoch += 1
-  loaded = false
-  inFlight = null
-  report.value = null
-  loading.value = true
-  error.value = null
-})
 
 export function useReview() {
   const { t } = useI18n()
+  const report = ref<ReviewReport | null>(null)
+  const loading = ref(false)
+  const error = ref<string | null>(null)
 
-  const load = (): Promise<void> => {
-    if (inFlight) return inFlight
-    const epoch = cacheEpoch
-    loading.value = !loaded
+  const run = async (task: () => Promise<ReviewReport>) => {
+    if (loading.value) return false
+    loading.value = true
     error.value = null
-    inFlight = (async () => {
-      try {
-        const nextReport = await getReviewReport()
-        if (epoch !== cacheEpoch) return
-        report.value = nextReport
-        loaded = true
-      } catch {
-        if (epoch !== cacheEpoch) return
-        error.value = t('reviewLoadFailed')
-      } finally {
-        if (epoch === cacheEpoch) {
-          loading.value = false
-          inFlight = null
-        }
-      }
-    })()
-    return inFlight
+    try {
+      report.value = await task()
+      return true
+    } catch (e) {
+      report.value = null
+      error.value = e instanceof Error && e.message && !e.message.startsWith('Falha na API')
+        ? e.message
+        : t('reviewAnalyzeFailed')
+      return false
+    } finally {
+      loading.value = false
+    }
   }
 
-  return { report, loading, error, load }
+  const analyzeFile = (file: File) => run(() => analyzeReviewFile(file))
+  const analyzeUrl = (url: string) => run(() => analyzeReviewUrl(url))
+
+  const reset = () => {
+    report.value = null
+    error.value = null
+    loading.value = false
+  }
+
+  return { report, loading, error, analyzeFile, analyzeUrl, reset }
 }

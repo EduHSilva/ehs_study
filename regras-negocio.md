@@ -100,9 +100,49 @@
 - O dashboard considera a semana de segunda a domingo e devolve até 10 tarefas e as 5
   notas mais recentes.
 
+## Flashcards (repetição espaçada)
+
+- Um deck tem nome e descrição opcional e pertence ao usuário; o cartão tem frente e verso
+  e pertence a um deck (excluir o deck exclui os cartões).
+- Todo cartão nasce para revisão imediata (`dueDate` = agora) com intervalo 0, fator de
+  facilidade 2,5 e zero repetições.
+- A revisão é feita no servidor (SM-2 simplificado): "errei" (`again`) zera as repetições,
+  coloca o intervalo em 1 dia e reduz o fator de facilidade em 0,2 (mínimo 1,3); "acertei"
+  (`good`) avança 1 dia na primeira repetição, 3 dias na segunda e depois
+  `intervalo × fator` arredondado; o fator sobe 0,05 a cada acerto. O próximo vencimento é
+  sempre calculado no servidor a partir de agora.
+- `GET /flashcards/due` devolve os cartões vencidos do usuário (até um instante opcional);
+  os decks expõem `dueCount` para a fila de estudo.
+- Todas as operações são limitadas ao usuário do token (`user_id`).
+
+## Simulado por IA
+
+- `POST /simulations/generate` recebe `folderIds` e/ou `noteIds`, `questionCount` (1–20) e
+  `difficulty` (easy/medium/hard).
+- O serviço carrega as notas do usuário nas pastas/notas indicadas (sem duplicar), monta um
+  contexto de até ~12 mil caracteres e pede à Groq um JSON com título e questões de múltipla
+  escolha (4 alternativas, índice correto, explicação e nota-fonte). Exige `GROQ_API_KEY`
+  configurada no serviço `study`.
+- O parsing descarta questões malformadas e limita o resultado a 20 questões. O simulado é
+  gerado sob demanda e não é persistido (não há histórico de tentativas).
+
+## Revisão ABNT
+
+- `POST /review/analyze` recebe um PDF ou Word `.docx` (multipart `file`, até 20 MB) e
+  `POST /review/analyze-url` recebe `{ "url": "..." }`; o texto é extraído e analisado na
+  hora, sem persistir o documento.
+- Links públicos em HTML e Google Docs são aceitos (o Google Docs é convertido para
+  exportação `.docx`). `.doc` antigo, PDF protegido, documento sem texto extraível e links
+  inacessíveis retornam erro 400 com mensagem amigável.
+- A análise é determinística e observa elementos do texto: título, resumo, introdução,
+  objetivos, conclusão/considerações finais, seção de referências, citações no padrão
+  autor-ano, referências com ano e em ordem alfabética, numeração de seções, parágrafos
+  identificáveis, uso moderado da primeira pessoa e volume mínimo de texto.
+- A resposta traz título, contagem de palavras/caracteres, trecho inicial, verificações
+  (com dica quando falham), referências classificadas como "Válida" ou "Atenção" e uma
+  lista de sugestões. Não há comparação com base externa (não é detecção de plágio).
+
 ## Não implementado (não usar como regra)
 
 - Notas/nota por disciplina, boletim ou cálculo de média: não existe entidade de
   disciplina nem nota no backend.
-- Revisão de texto/ABNT: o endpoint `GET /study/review/report` não existe no serviço. O
-  item foi removido da navegação do web e do Android.

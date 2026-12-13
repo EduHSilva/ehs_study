@@ -79,14 +79,23 @@ export async function httpClient<T>(path: string, init?: RequestInit): Promise<T
   // e /study para o gateway. Sem remover a barra final evita "//users".
   const baseUrl = configuredBaseUrl.replace(/\/+$/, '')
   const token = getAuthToken()
+  // FormData precisa que o browser defina o Content-Type (com o boundary do multipart).
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData
   const headers = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...timeZoneHeader(),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...init?.headers
   }
   const response = await fetch(`${baseUrl}${path}`, { ...init, headers })
   if (response.status === 401) notifyUnauthorized()
-  if (!response.ok) throw new Error(`Falha na API (${response.status})`)
+  if (!response.ok) {
+    const message = await response
+      .clone()
+      .json()
+      .then((body: DefaultResponse<unknown>) => body?.message ?? null)
+      .catch(() => null)
+    throw new Error(message || `Falha na API (${response.status})`)
+  }
   return response.json() as Promise<T>
 }
