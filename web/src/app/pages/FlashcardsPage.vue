@@ -200,7 +200,6 @@ const saveCardEdit = async () => {
 .flashcard-text strong{display:block;margin-bottom:4px}
 .flashcard-text p{margin:0 0 6px;color:var(--color-muted);white-space:pre-wrap}
 .muted{color:var(--color-muted);font-size:12px}
-.empty-note{color:var(--color-muted);padding:12px 0}
 .study-modal{max-width:640px}
 .study-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:12px}
 .study-card{padding:18px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-bg)}

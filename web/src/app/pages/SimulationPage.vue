@@ -158,7 +158,6 @@ const result = computed(() => score())
 .field{display:grid;gap:6px}
 .field span{font-size:13px;color:var(--color-muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
-.empty-note{color:var(--color-muted);padding:12px 0}
 .questions{display:grid;gap:16px}
 .question{padding:14px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-bg)}
 .q-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}

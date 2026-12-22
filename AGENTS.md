@@ -5,7 +5,9 @@ Monorepo do StudyFlow (painel de estudos). Dois clientes do mesmo backend:
 - `web/` — SPA Vue 3 + TypeScript + Vite (pacote `studyflow-dashboard`), considerada estável.
 - `app/` — app Android nativo em Kotlin + Jetpack Compose (Material 3).
 
-O backend não está neste repositório; o contrato está em `web/todo/TODO_BACK.md`.
+O backend está no repositório `../ehs_microservices` (serviço `study`, exposto pelo gateway
+em `/study/...`). As regras de negócio ficam em `regras-negocio.md` e as pendências em
+`todo.md`.
 
 ## Web (`web/`) — comandos
 
@@ -24,8 +26,9 @@ Execute a partir de `web/`:
 
 ## Web — arquitetura
 
-As regras de `web/ARCHITECTURE.md` são seguidas; ignore os nomes de feature de exemplo
-(workouts/diet). O código fica em `web/src/app/`:
+As regras de `web/ARCHITECTURE.md` são seguidas. Features atuais: `auth`, `notes`, `tasks`,
+`kanban`, `dashboard`, `pomodoro`, `projects`, `flashcards`, `simulations` e `review`. O
+código fica em `web/src/app/`:
 
 - `pages/` — uma tela por arquivo; template + emits, sem lógica de domínio ou HTTP.
 - `features/<nome>/` — `types.ts`, `<feature>.api.ts` (todo HTTP aqui, sem importar Vue) e
@@ -43,10 +46,13 @@ Gotchas:
   (`POST /users/auth/login`); token em `localStorage` na chave `studyflow-auth`, enviado como
   Bearer pelo `httpClient`.
 - `VITE_API_BASE_URL` ausente ⇒ `httpClient` lança em toda chamada (inclusive login). Dev precisa
-  de `.env` + backend implementando `todo/TODO_BACK.md`.
+  de `.env` + backend de `../ehs_microservices` (`study`) rodando.
 - Endpoints de estudo vão pelo gateway em `/study/...` (`/study/notes/folders`, `/study/dashboard`,
-  `/study/projects`, `/study/focus`, `/study/review/report`); auth (`/users/...`) e tasks
-  (`/tasks/...`) ficam na raiz.
+  `/study/projects`, `/study/focus`, `/study/flashcards`, `/study/simulations`, `/study/review/**`);
+  auth (`/users/...`) e tasks (`/tasks/...`) ficam na raiz.
+- Uploads usam `FormData` no `httpClient` (ele omite o `Content-Type` para o browser definir o
+  boundary do multipart); hoje é o caso da revisão ABNT. Erros da API mostram a `message` do
+  `DefaultResponse` quando o backend envia uma.
 - E2E em `web/tests/e2e/` mockam a API com `page.route` (`support/mockApi.ts`); `.env.test` aponta
   `VITE_API_BASE_URL` para a origem do dev server (same-origin). Não precisam de backend.
 - Perfil da sidebar vem de `useStudentProfile()` (usuário autenticado), nunca hardcoded por página.
@@ -73,8 +79,8 @@ Execute a partir de `app/` (projeto Gradle com o módulo `:app`, ou seja, `app/a
   tolerante), `domain/` (regras puras, testáveis na JVM), `di/AppContainer` (injeção manual).
 - `core/` guarda infra: `network` (OkHttp/Retrofit/envelope), `session`, `settings`, `prefs`,
   `i18n` e `ui` (tema + componentes).
-- Navegação com Navigation Compose (drawer + bottom bar). A tela de revisão ABNT não está na
-  navegação (o endpoint dela não existe no backend), igual ao web.
+- Navegação com Navigation Compose (drawer + bottom bar). Flashcards, simulado por IA e
+  revisão ABNT ainda não têm telas no Android (o web já tem).
 - Sessão: `SessionManager` persiste token + usuário em `SharedPreferences` nas mesmas chaves do web
   (`studyflow-auth`, `studyflow-theme`, `studyflow-locale`). Resposta `401` expira a sessão; chamadas
   de `/tasks` enviam `X-User-ID`.
