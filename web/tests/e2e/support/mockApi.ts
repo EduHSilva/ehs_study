@@ -35,6 +35,41 @@ export interface MockTask {
   dailyCompletions?: Array<{ completionDate: string; completedAt: string | null }>
 }
 
+export interface MockFlashcardAudio {
+  provider: string
+  fileId: string
+  name: string
+  mimeType: string
+  sizeBytes: number
+}
+
+export interface MockFlashcard {
+  id: string
+  deckId: string | null
+  front: string
+  back: string
+  dueDate: string
+  intervalDays: number
+  easeFactor: number
+  repetitions: number
+  lastReviewedAt: string | null
+  audio: MockFlashcardAudio | null
+}
+
+export interface MockFlashcardDeck {
+  id: string
+  name: string
+  description: string | null
+  cards?: unknown[]
+  dueCount?: number
+}
+
+export interface MockRequest {
+  method: string
+  path: string
+  body?: unknown
+}
+
 export interface MockState {
   folders: Folder[]
   dashboard?: DashboardPayload
@@ -42,10 +77,15 @@ export interface MockState {
   projects?: unknown[]
   projectDetails?: Record<string, unknown>
   tasks?: MockTask[]
+  flashcardDecks?: MockFlashcardDeck[]
+  flashcards?: MockFlashcard[]
+  requests?: MockRequest[]
   nextProjectId?: number
   nextFolderId?: number
   nextNoteId?: number
   nextTaskId?: number
+  nextFlashcardDeckId?: number
+  nextFlashcardId?: number
 }
 
 const USER = {
@@ -155,6 +195,14 @@ export async function mockApi(page: Page, state: MockState) {
     const url = new URL(request.url())
     const path = url.pathname
     const method = request.method()
+
+    const rawBody = request.postData()
+    let parsedBody: unknown
+    if (rawBody) {
+      try { parsedBody = JSON.parse(rawBody) } catch { parsedBody = rawBody }
+    }
+    state.requests ??= []
+    state.requests.push({ method, path, body: parsedBody })
 
     if (path === '/study/dashboard' && method === 'GET') {
       return fulfill(route, state.dashboard ?? DEFAULT_DASHBOARD)
@@ -283,6 +331,135 @@ export async function mockApi(page: Page, state: MockState) {
       const version = { id: `version-${Date.now()}`, title: body.title, dueDate: body.dueDate }
       project.versions.push(version)
       return fulfill(route, version)
+    }
+
+    if (path === '/study/flashcards/due' && method === 'GET') {
+      const cards = state.flashcards ?? []
+      const due = cards.filter(card => new Date(card.dueDate).getTime() <= Date.now())
+      return fulfill(route, { total: due.length, page: 0, size: 500, items: due })
+    }
+
+    if (path === '/study/flashcards/decks' && method === 'GET') {
+      const decks = state.flashcardDecks ?? []
+      const cards = state.flashcards ?? []
+      const items = decks.map(deck => ({
+        ...deck,
+        cards: [],
+        dueCount: cards.filter(card => card.deckId === deck.id && new Date(card.dueDate).getTime() <= Date.now()).length
+      }))
+      return fulfill(route, { total: items.length, page: 0, size: 100, items })
+    }
+
+    if (path === '/study/flashcards/decks' && method === 'POST') {
+      const body = request.postDataJSON() as { name: string; description?: string | null }
+      const deck: MockFlashcardDeck = {
+        id: `deck-${state.nextFlashcardDeckId ?? 10}`,
+        name: body.name,
+        description: body.description ?? null,
+        cards: [],
+        dueCount: 0
+      }
+      state.nextFlashcardDeckId = (state.nextFlashcardDeckId ?? 10) + 1
+      state.flashcardDecks ??= []
+      state.flashcardDecks.unshift(deck)
+      return fulfill(route, deck)
+    }
+
+    const flashcardDeckMatch = path.match(/^\/study\/flashcards\/decks\/([^/]+)$/)
+    if (flashcardDeckMatch) {
+      const deckId = flashcardDeckMatch[1]
+      const decks = state.flashcardDecks ?? []
+      const deck = decks.find(item => item.id === deckId)
+      if (!deck) return fulfill(route, null, 404)
+      if (method === 'PUT') {
+        const body = request.postDataJSON() as { name: string; description?: string | null }
+        deck.name = body.name
+        deck.description = body.description ?? null
+        return fulfill(route, { ...deck, cards: [], dueCount: deck.dueCount ?? 0 })
+      }
+      if (method === 'DELETE') {
+        state.flashcardDecks = decks.filter(item => item.id !== deckId)
+        state.flashcards = (state.flashcards ?? []).filter(card => card.deckId !== deckId)
+        return fulfill(route, null)
+      }
+    }
+
+    const deckCardsMatch = path.match(/^\/study\/flashcards\/decks\/([^/]+)\/cards$/)
+    if (deckCardsMatch) {
+      const deckId = deckCardsMatch[1]
+      const cards = (state.flashcards ??= [])
+      if (method === 'GET') {
+        const items = cards.filter(card => card.deckId === deckId)
+        return fulfill(route, { total: items.length, page: 0, size: 500, items })
+      }
+      if (method === 'POST') {
+        const body = request.postDataJSON() as { front: string; back: string; dueDate?: string | null; audio?: MockFlashcardAudio | null }
+        const card: MockFlashcard = {
+          id: `card-${state.nextFlashcardId ?? 10}`,
+          deckId,
+          front: body.front,
+          back: body.back,
+          dueDate: body.dueDate ?? new Date().toISOString(),
+          intervalDays: 0,
+          easeFactor: 2.5,
+          repetitions: 0,
+          lastReviewedAt: null,
+          audio: body.audio ?? null
+        }
+        state.nextFlashcardId = (state.nextFlashcardId ?? 10) + 1
+        cards.unshift(card)
+        return fulfill(route, card)
+      }
+    }
+
+    const cardAudioMatch = path.match(/^\/study\/flashcards\/cards\/([^/]+)\/audio$/)
+    if (cardAudioMatch && method === 'DELETE') {
+      const cardId = cardAudioMatch[1]
+      const card = (state.flashcards ?? []).find(item => item.id === cardId)
+      if (!card || !card.audio) return fulfill(route, null, 404)
+      card.audio = null
+      return fulfill(route, null)
+    }
+
+    const cardReviewMatch = path.match(/^\/study\/flashcards\/cards\/([^/]+)\/review$/)
+    if (cardReviewMatch && method === 'POST') {
+      const cardId = cardReviewMatch[1]
+      const card = (state.flashcards ?? []).find(item => item.id === cardId)
+      if (!card) return fulfill(route, null, 404)
+      const body = request.postDataJSON() as { quality?: string }
+      const now = Date.now()
+      if ((body.quality ?? '').toLowerCase() === 'good') {
+        card.repetitions += 1
+        card.intervalDays = card.repetitions === 1 ? 1 : card.repetitions === 2 ? 3 : Math.max(1, Math.round(card.intervalDays * card.easeFactor))
+        card.easeFactor = Math.max(1.3, card.easeFactor + 0.05)
+      } else {
+        card.repetitions = 0
+        card.intervalDays = 1
+        card.easeFactor = Math.max(1.3, card.easeFactor - 0.2)
+      }
+      card.lastReviewedAt = new Date(now).toISOString()
+      card.dueDate = new Date(now + card.intervalDays * 86_400_000).toISOString()
+      return fulfill(route, card)
+    }
+
+    const cardMatch = path.match(/^\/study\/flashcards\/cards\/([^/]+)$/)
+    if (cardMatch) {
+      const cardId = cardMatch[1]
+      const cards = state.flashcards ?? []
+      const card = cards.find(item => item.id === cardId)
+      if (!card) return fulfill(route, null, 404)
+      if (method === 'PUT') {
+        const body = request.postDataJSON() as { front: string; back: string; dueDate?: string | null; audio?: MockFlashcardAudio | null }
+        card.front = body.front
+        card.back = body.back
+        if (body.dueDate) card.dueDate = body.dueDate
+        if (body.audio) card.audio = body.audio
+        return fulfill(route, card)
+      }
+      if (method === 'DELETE') {
+        state.flashcards = cards.filter(item => item.id !== cardId)
+        return fulfill(route, null)
+      }
     }
 
     if (path === '/study/notes/folders' && method === 'GET') {

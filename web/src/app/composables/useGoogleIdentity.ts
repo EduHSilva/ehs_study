@@ -12,8 +12,35 @@ interface GoogleAccountsId {
   renderButton(parent: HTMLElement, options: Record<string, unknown>): void
 }
 
-interface GoogleNamespace {
-  accounts: { id: GoogleAccountsId }
+interface GoogleTokenResponse {
+  access_token?: string
+  expires_in?: number | string
+  error?: string
+  error_description?: string
+}
+
+interface GoogleTokenClientConfig {
+  client_id: string
+  scope: string
+  callback: (response: GoogleTokenResponse) => void
+  error_callback?: (error: { type?: string; message?: string }) => void
+}
+
+interface GoogleTokenClient {
+  requestAccessToken(options?: { prompt?: '' | 'consent' | 'select_account' | 'none' }): void
+}
+
+interface GoogleAccountsOauth2 {
+  initTokenClient(config: GoogleTokenClientConfig): GoogleTokenClient
+}
+
+interface GoogleAccounts {
+  id: GoogleAccountsId
+  oauth2?: GoogleAccountsOauth2
+}
+
+export interface GoogleNamespace {
+  accounts: GoogleAccounts
 }
 
 declare global {
@@ -26,15 +53,15 @@ declare global {
 // montagens compartilhem a mesma requisicao em vez de injetar a tag duas vezes.
 let scriptPromise: Promise<GoogleNamespace> | null = null
 
-function loadGoogleIdentity(): Promise<GoogleNamespace> {
+export function loadGoogleIdentityScript(): Promise<GoogleNamespace> {
   if (typeof window === 'undefined') return Promise.reject(new Error('sem window'))
-  if (window.google?.accounts?.id) return Promise.resolve(window.google)
+  if (window.google?.accounts?.id || window.google?.accounts?.oauth2) return Promise.resolve(window.google)
   if (scriptPromise) return scriptPromise
 
   scriptPromise = new Promise<GoogleNamespace>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SRC}"]`)
     const script = existing ?? document.createElement('script')
-    const done = () => (window.google ? resolve(window.google) : reject(new Error('Google indisponivel')))
+    const done = () => (window.google?.accounts ? resolve(window.google) : reject(new Error('Google indisponivel')))
     script.addEventListener('load', done)
     script.addEventListener('error', () => reject(new Error('Falha ao carregar o Google')))
     if (!existing) {
@@ -67,7 +94,7 @@ export function useGoogleIdentity(container: Ref<HTMLElement | null>, onCredenti
   const render = async (el: HTMLElement) => {
     if (!enabled) return
     try {
-      const google = await loadGoogleIdentity()
+      const google = await loadGoogleIdentityScript()
       // A tela pode ter desmontado enquanto o script carregava.
       if (container.value !== el) return
       // O GSI nao aceita largura percentual e o tema e fixado no desenho do botao,

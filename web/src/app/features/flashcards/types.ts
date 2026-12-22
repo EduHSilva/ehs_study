@@ -1,3 +1,11 @@
+export interface FlashcardAudio {
+  provider: string
+  fileId: string
+  name: string
+  mimeType: string
+  sizeBytes: number
+}
+
 export interface Flashcard {
   id: string
   deckId: string | null
@@ -8,6 +16,7 @@ export interface Flashcard {
   easeFactor: number
   repetitions: number
   lastReviewedAt: string | null
+  audio: FlashcardAudio | null
 }
 
 export interface FlashcardDeck {

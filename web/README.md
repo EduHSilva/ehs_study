@@ -15,7 +15,14 @@ Copie `.env.example` para `.env` e preencha:
 ```bash
 VITE_API_BASE_URL=http://localhost:3000
 VITE_GOOGLE_CLIENT_ID=          # opcional: habilita "Entrar com Google"
+VITE_GOOGLE_DRIVE_CLIENT_ID=    # opcional: áudio dos flashcards via Google Drive
+VITE_GOOGLE_DRIVE_API_KEY=      # API key do Google Cloud (Picker)
+VITE_GOOGLE_DRIVE_APP_ID=       # App ID numérico do Google Picker
 ```
+
+O áudio dos flashcards usa Picker/OAuth com escopo `drive.file`, separado do login Google:
+com as três variáveis `VITE_GOOGLE_DRIVE_*` vazias o anexo fica desabilitado e a UI avisa.
+O Dockerfile/docker-compose repassam essas variáveis como build args.
 
 Sem `VITE_API_BASE_URL` todas as chamadas falham (inclusive o login). Não há modo mock no runtime.
 Use `VITE_API_BASE_URL=/` para consumir a API na mesma origem (necessário no Docker, atrás do

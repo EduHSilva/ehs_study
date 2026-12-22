@@ -1,8 +1,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '../../composables/useI18n'
 import { onSessionCacheReset } from '../../composables/useSessionCache'
-import { createCard, createDeck, deleteCard, deleteDeck, getCards, getDecks, getDueCards, reviewCard, updateCard, updateDeck } from './flashcards.api'
-import type { Flashcard, FlashcardDeck } from './types'
+import { createCard, createDeck, deleteCard, deleteDeck, getCards, getDecks, getDueCards, removeFlashcardAudio, reviewCard, updateCard, updateDeck } from './flashcards.api'
+import type { Flashcard, FlashcardAudio, FlashcardDeck } from './types'
 
 const decks = ref<FlashcardDeck[]>([])
 const cards = ref<Flashcard[]>([])
@@ -116,13 +116,13 @@ export function useFlashcards() {
     } catch { error.value = t('flashcardDeckDeleteFailed') }
   }
 
-  const addCard = async (front: string, back: string) => {
+  const addCard = async (front: string, back: string, audio?: FlashcardAudio | null) => {
     const deck = selectedDeck.value
     if (!deck) return false
     if (!front.trim() || !back.trim()) { error.value = t('flashcardFieldsRequired'); return false }
     saving.value = true; error.value = null
     try {
-      const card = await createCard(deck.id, front.trim(), back.trim())
+      const card = await createCard(deck.id, front.trim(), back.trim(), audio ?? undefined)
       cards.value.unshift(card)
       deck.dueCount = (deck.dueCount || 0) + 1
       dueCards.value = await getDueCards()
@@ -131,16 +131,41 @@ export function useFlashcards() {
     finally { saving.value = false }
   }
 
-  const editCard = async (id: string, front: string, back: string, dueDate?: string) => {
+  const replaceCard = (updated: Flashcard) => {
+    const ci = cards.value.findIndex(c => c.id === updated.id)
+    if (ci >= 0) cards.value[ci] = updated
+    const di = dueCards.value.findIndex(c => c.id === updated.id)
+    if (di >= 0) dueCards.value[di] = updated
+  }
+
+  const editCard = async (id: string, front: string, back: string, dueDate?: string, audio?: FlashcardAudio) => {
     saving.value = true; error.value = null
     try {
-      const updated = await updateCard(id, { front: front.trim(), back: back.trim(), dueDate })
-      const idx = cards.value.findIndex(c => c.id === id)
-      if (idx >= 0) cards.value[idx] = updated
-      const di = dueCards.value.findIndex(c => c.id === id)
-      if (di >= 0) dueCards.value[di] = updated
+      const updated = await updateCard(id, { front: front.trim(), back: back.trim(), dueDate, audio })
+      replaceCard(updated)
       return true
     } catch { error.value = t('flashcardSaveFailed'); return false }
+    finally { saving.value = false }
+  }
+
+  const removeCardAudio = async (id: string): Promise<Flashcard | null> => {
+    error.value = null
+    const existing = cards.value.find(c => c.id === id) ?? dueCards.value.find(c => c.id === id)
+    try {
+      await removeFlashcardAudio(id)
+      cards.value = cards.value.map(c => (c.id === id ? { ...c, audio: null } : c))
+      dueCards.value = dueCards.value.map(c => (c.id === id ? { ...c, audio: null } : c))
+      return existing ? { ...existing, audio: null } : null
+    } catch { error.value = t('flashcardAudioRemoveFailed'); return null }
+  }
+
+  const relinkCardAudio = async (card: Flashcard, audio: FlashcardAudio) => {
+    saving.value = true; error.value = null
+    try {
+      const updated = await updateCard(card.id, { front: card.front, back: card.back, audio })
+      replaceCard(updated)
+      return true
+    } catch { error.value = t('flashcardAudioSaveFailed'); return false }
     finally { saving.value = false }
   }
 
@@ -199,6 +224,7 @@ export function useFlashcards() {
     decks, cards, dueCards, selectedDeck, selectedDeckId, loading, saving, error,
     studying, revealed, currentStudyCard, dueTotal,
     load, selectDeck, addDeck, editDeck, removeDeck, addCard, editCard, removeCard,
+    removeCardAudio, relinkCardAudio,
     startStudy, reveal, answer, stopStudy, formatDue
   }
 }

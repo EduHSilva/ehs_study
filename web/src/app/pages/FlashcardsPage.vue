@@ -6,7 +6,10 @@ import LanguageToggle from '../components/LanguageToggle.vue'
 import { useI18n } from '../composables/useI18n'
 import type { AppPage } from '../composables/useNavigation'
 import { useFlashcards } from '../features/flashcards/useFlashcards'
-import type { Flashcard } from '../features/flashcards/types'
+import type { Flashcard, FlashcardAudio } from '../features/flashcards/types'
+import { formatAudioSize } from '../features/flashcards/driveAudio.api'
+import FlashcardAudioPicker from '../features/flashcards/FlashcardAudioPicker.vue'
+import FlashcardAudioPlayer from '../features/flashcards/FlashcardAudioPlayer.vue'
 
 defineEmits<{ navigate: [page: AppPage] }>()
 const { t } = useI18n()
@@ -14,6 +17,7 @@ const {
   decks, cards, dueCards, selectedDeck, selectedDeckId, loading, saving, error,
   studying, revealed, currentStudyCard, dueTotal,
   load, selectDeck, addDeck, editDeck, removeDeck, addCard, editCard, removeCard,
+  removeCardAudio, relinkCardAudio,
   startStudy, reveal, answer, stopStudy, formatDue
 } = useFlashcards()
 
@@ -21,15 +25,17 @@ const deckName = ref('')
 const deckDesc = ref('')
 const front = ref('')
 const back = ref('')
+const newAudio = ref<FlashcardAudio | null>(null)
 const editingDeckId = ref<string | null>(null)
 const editingCard = ref<Flashcard | null>(null)
 const editFront = ref('')
 const editBack = ref('')
 const editDue = ref('')
+const editAudio = ref<FlashcardAudio | null>(null)
 
 onMounted(load)
 
-watch(selectedDeckId, () => { editingCard.value = null })
+watch(selectedDeckId, () => { editingCard.value = null; editAudio.value = null })
 
 const submitDeck = async () => {
   if (editingDeckId.value) {
@@ -49,22 +55,35 @@ const beginEditDeck = () => {
 const cancelEditDeck = () => { editingDeckId.value = null; deckName.value = ''; deckDesc.value = '' }
 
 const submitCard = async () => {
-  const ok = await addCard(front.value, back.value)
-  if (ok) { front.value = ''; back.value = '' }
+  const ok = await addCard(front.value, back.value, newAudio.value)
+  if (ok) { front.value = ''; back.value = ''; newAudio.value = null }
 }
 
 const beginEditCard = (card: Flashcard) => {
   editingCard.value = card
   editFront.value = card.front
   editBack.value = card.back
+  editAudio.value = null
   const d = new Date(card.dueDate)
   editDue.value = isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10)
 }
+const cancelEditCard = () => { editingCard.value = null; editAudio.value = null }
 const saveCardEdit = async () => {
   if (!editingCard.value) return
   const dueDate = editDue.value ? new Date(editDue.value + 'T00:00:00').toISOString() : undefined
-  const ok = await editCard(editingCard.value.id, editFront.value, editBack.value, dueDate)
-  if (ok) editingCard.value = null
+  const ok = await editCard(editingCard.value.id, editFront.value, editBack.value, dueDate, editAudio.value ?? undefined)
+  if (ok) { editingCard.value = null; editAudio.value = null }
+}
+const removeEditAudio = async () => {
+  if (!editingCard.value) return
+  if (editAudio.value) { editAudio.value = null; return }
+  const updated = await removeCardAudio(editingCard.value.id)
+  if (updated) editingCard.value = updated
+}
+const relinkStudyAudio = async (audio: FlashcardAudio) => {
+  const card = currentStudyCard.value
+  if (!card) return
+  await relinkCardAudio(card, audio)
 }
 </script>
 
@@ -120,6 +139,7 @@ const saveCardEdit = async () => {
           <form class="stack card-form" @submit.prevent="submitCard">
             <label class="field"><span>{{ t('flashcardFront') }}</span><textarea v-model="front" rows="2" :placeholder="t('flashcardFrontPlaceholder')" /></label>
             <label class="field"><span>{{ t('flashcardBack') }}</span><textarea v-model="back" rows="2" :placeholder="t('flashcardBackPlaceholder')" /></label>
+            <FlashcardAudioPicker :audio="newAudio" :busy="saving" @select="newAudio = $event" @remove="newAudio = null" />
             <div><button class="button" type="submit" :disabled="saving">{{ t('flashcardAddCard') }}</button></div>
           </form>
 
@@ -130,9 +150,10 @@ const saveCardEdit = async () => {
                 <textarea v-model="editFront" rows="2" :aria-label="t('flashcardFront')" />
                 <textarea v-model="editBack" rows="2" :aria-label="t('flashcardBack')" />
                 <label class="field inline"><span>{{ t('flashcardDueDate') }}</span><input v-model="editDue" type="date" /></label>
+                <FlashcardAudioPicker :audio="editAudio ?? editingCard.audio" :busy="saving" @select="editAudio = $event" @remove="removeEditAudio" />
                 <div class="row">
                   <button class="button" type="button" :disabled="saving" @click="saveCardEdit">{{ t('saveChangesAction') }}</button>
-                  <button class="link" type="button" @click="editingCard = null">{{ t('cancelAction') }}</button>
+                  <button class="link" type="button" @click="cancelEditCard">{{ t('cancelAction') }}</button>
                 </div>
               </div>
             </template>
@@ -141,6 +162,7 @@ const saveCardEdit = async () => {
                 <strong>{{ card.front }}</strong>
                 <p>{{ card.back }}</p>
                 <small class="muted">{{ t('flashcardDueLabel') }}: {{ formatDue(card.dueDate) }} · {{ t('flashcardInterval', { days: card.intervalDays }) }}</small>
+                <small v-if="card.audio" class="muted audio-line">{{ t('flashcardAudioAttached', { name: card.audio.name, size: formatAudioSize(card.audio.sizeBytes) }) }}</small>
               </div>
               <div class="row">
                 <button class="link" type="button" @click="beginEditCard(card)">{{ t('editAction') }}</button>
@@ -159,9 +181,15 @@ const saveCardEdit = async () => {
           <h2 id="study-title">{{ t('flashcardsStudyMode') }}</h2>
           <small class="muted">{{ t('flashcardsRemaining', { count: dueCards.length }) }}</small>
         </div>
+        <p v-if="error" class="form-error study-error">{{ error }}</p>
         <div class="study-card">
           <p class="study-label">{{ t('flashcardFront') }}</p>
           <p class="study-text">{{ currentStudyCard.front }}</p>
+          <FlashcardAudioPlayer
+            v-if="currentStudyCard.audio"
+            :audio="currentStudyCard.audio"
+            @relink="relinkStudyAudio"
+          />
           <template v-if="revealed">
             <hr class="divider" />
             <p class="study-label">{{ t('flashcardBack') }}</p>
@@ -199,9 +227,11 @@ const saveCardEdit = async () => {
 .flashcard-text{min-width:0;flex:1}
 .flashcard-text strong{display:block;margin-bottom:4px}
 .flashcard-text p{margin:0 0 6px;color:var(--color-muted);white-space:pre-wrap}
+.audio-line{display:block;margin-top:2px}
 .muted{color:var(--color-muted);font-size:12px}
 .study-modal{max-width:640px}
 .study-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:12px}
+.study-error{margin:0 0 12px}
 .study-card{padding:18px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-bg)}
 .study-label{margin:0 0 6px;font-size:12px;font-weight:700;color:var(--color-muted);text-transform:uppercase;letter-spacing:.04em}
 .study-text{margin:0;font-size:18px;line-height:1.6;white-space:pre-wrap}
