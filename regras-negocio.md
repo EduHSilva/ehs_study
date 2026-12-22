@@ -113,6 +113,13 @@
   sempre calculado no servidor a partir de agora.
 - `GET /flashcards/due` devolve os cartões vencidos do usuário (até um instante opcional);
   os decks expõem `dueCount` para a fila de estudo.
+- Cada cartão pode ter no máximo um áudio, representado só pelos metadados de um arquivo do
+  Google Drive do usuário (`provider`, `fileId`, nome, MIME e tamanho); os bytes continuam no
+  Drive e o serviço não guarda token de terceiros. `PUT` sem `audio` preserva o áudio,
+  `PUT` com `audio` troca os metadados e a remoção é explícita em
+  `DELETE /flashcards/cards/{id}/audio`.
+- O áudio precisa ser `GOOGLE_DRIVE`, ter MIME de áudio da whitelist e tamanho maior que zero
+  e até 50 MB (limite configurável do serviço); violação responde 400.
 - Todas as operações são limitadas ao usuário do token (`user_id`).
 
 ## Simulado por IA

@@ -26,6 +26,9 @@ services:
         # "/" = same-origin através do nginx dos microservices.
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/}
         VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+        VITE_GOOGLE_DRIVE_CLIENT_ID: ${VITE_GOOGLE_DRIVE_CLIENT_ID:-}
+        VITE_GOOGLE_DRIVE_API_KEY: ${VITE_GOOGLE_DRIVE_API_KEY:-}
+        VITE_GOOGLE_DRIVE_APP_ID: ${VITE_GOOGLE_DRIVE_APP_ID:-}
     image: ${STUDY_UI_IMAGE:-ehs_study-ui:local}
     container_name: study-ui
     restart: unless-stopped

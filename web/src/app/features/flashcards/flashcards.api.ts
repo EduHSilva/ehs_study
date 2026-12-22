@@ -1,8 +1,16 @@
 import { httpClient, unwrap } from '../../composables/httpClient'
 import type { DefaultResponse } from '../../composables/httpClient'
-import type { Flashcard, FlashcardDeck } from './types'
+import type { Flashcard, FlashcardAudio, FlashcardDeck } from './types'
 
 const PAGE_SIZE = 100
+
+interface AudioPayload {
+  provider?: string | null
+  fileId?: string | null
+  name?: string | null
+  mimeType?: string | null
+  sizeBytes?: number | string | null
+}
 
 interface CardPayload {
   id: string
@@ -14,6 +22,7 @@ interface CardPayload {
   easeFactor?: number | null
   repetitions?: number | null
   lastReviewedAt?: string | null
+  audio?: AudioPayload | null
 }
 
 interface DeckPayload {
@@ -26,6 +35,18 @@ interface DeckPayload {
 
 interface PagePayload<T> { items?: T[] }
 
+function toAudio(p: AudioPayload | null | undefined): FlashcardAudio | null {
+  if (!p || !p.provider || !p.fileId) return null
+  const size = typeof p.sizeBytes === 'number' ? p.sizeBytes : Number(p.sizeBytes ?? 0)
+  return {
+    provider: p.provider,
+    fileId: p.fileId,
+    name: p.name ?? '',
+    mimeType: p.mimeType ?? '',
+    sizeBytes: Number.isFinite(size) ? size : 0
+  }
+}
+
 function toCard(p: CardPayload): Flashcard {
   return {
     id: p.id,
@@ -36,7 +57,8 @@ function toCard(p: CardPayload): Flashcard {
     intervalDays: p.intervalDays ?? 0,
     easeFactor: p.easeFactor ?? 2.5,
     repetitions: p.repetitions ?? 0,
-    lastReviewedAt: p.lastReviewedAt ?? null
+    lastReviewedAt: p.lastReviewedAt ?? null,
+    audio: toAudio(p.audio)
   }
 }
 
@@ -83,18 +105,27 @@ export async function getDueCards(): Promise<Flashcard[]> {
   return (unwrap(res).items ?? []).map(toCard)
 }
 
-export async function createCard(deckId: string, front: string, back: string): Promise<Flashcard> {
+export async function createCard(deckId: string, front: string, back: string, audio?: FlashcardAudio): Promise<Flashcard> {
+  const body: { front: string; back: string; audio?: FlashcardAudio } = { front, back }
+  if (audio) body.audio = audio
   const payload = unwrap(await httpClient<DefaultResponse<CardPayload>>(`/study/flashcards/decks/${deckId}/cards`, {
-    method: 'POST', body: JSON.stringify({ front, back })
+    method: 'POST', body: JSON.stringify(body)
   }))
   return toCard(payload)
 }
 
-export async function updateCard(id: string, patch: { front: string; back: string; dueDate?: string }): Promise<Flashcard> {
+export async function updateCard(id: string, patch: { front: string; back: string; dueDate?: string; audio?: FlashcardAudio }): Promise<Flashcard> {
+  const body: { front: string; back: string; dueDate?: string; audio?: FlashcardAudio } = { front: patch.front, back: patch.back }
+  if (patch.dueDate) body.dueDate = patch.dueDate
+  if (patch.audio) body.audio = patch.audio
   const payload = unwrap(await httpClient<DefaultResponse<CardPayload>>(`/study/flashcards/cards/${id}`, {
-    method: 'PUT', body: JSON.stringify(patch)
+    method: 'PUT', body: JSON.stringify(body)
   }))
   return toCard(payload)
+}
+
+export async function removeFlashcardAudio(cardId: string): Promise<void> {
+  await httpClient<DefaultResponse<null>>(`/study/flashcards/cards/${cardId}/audio`, { method: 'DELETE' })
 }
 
 export async function reviewCard(id: string, quality: 'again' | 'good'): Promise<Flashcard> {
