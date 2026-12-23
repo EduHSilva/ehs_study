@@ -86,7 +86,7 @@ const result = computed(() => score())
             <input v-model.number="questionCount" type="number" min="1" max="20" />
           </label>
           <label class="field"><span>{{ t('simulationDifficulty') }}</span>
-            <select v-model="difficulty">
+            <select v-model="difficulty" class="select">
               <option value="easy">{{ t('simulationEasy') }}</option>
               <option value="medium">{{ t('simulationMedium') }}</option>
               <option value="hard">{{ t('simulationHard') }}</option>
@@ -155,8 +155,6 @@ const result = computed(() => score())
 .pick-row:last-of-type{border-bottom:0}
 .note-pick{display:flex;flex-direction:column;gap:2px}
 .options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
-.field{display:grid;gap:6px}
-.field span{font-size:13px;color:var(--color-muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .questions{display:grid;gap:16px}
 .question{padding:14px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-bg)}

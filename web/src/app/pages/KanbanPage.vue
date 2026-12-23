@@ -125,7 +125,7 @@ const onProjectStatusChange = (id: string, event: Event) => {
             <p v-if="projectName(task)" class="kanban-card-meta">{{ projectName(task) }}</p>
             <label class="kanban-status">
               <span>{{ t('kanbanTaskStatusLabel') }}</span>
-              <select :value="taskColumn(task)" :disabled="savingId === task.id" @change="onTaskStatusChange(task.id, $event)">
+              <select class="select" :value="taskColumn(task)" :disabled="savingId === task.id" @change="onTaskStatusChange(task.id, $event)">
                 <option value="PENDING">{{ t('kanbanTasksPending') }}</option>
                 <option value="WORKING">{{ t('kanbanTasksWorking') }}</option>
                 <option v-if="taskColumn(task) === 'DELAYED' || isTaskOverdue(task)" value="DELAYED">{{ t('kanbanTasksDelayed') }}</option>
@@ -167,7 +167,7 @@ const onProjectStatusChange = (id: string, event: Event) => {
             <p class="kanban-card-meta">{{ t('percentCompleted', { progress: project.progress }) }}</p>
             <label class="kanban-status">
               <span>{{ t('kanbanProjectStatusLabel') }}</span>
-              <select :value="projectColumn(project)" :disabled="savingId === project.id" @change="onProjectStatusChange(project.id, $event)">
+              <select class="select" :value="projectColumn(project)" :disabled="savingId === project.id" @change="onProjectStatusChange(project.id, $event)">
                 <option value="WAITING">{{ t('kanbanProjectsWaiting') }}</option>
                 <option value="WORKING">{{ t('kanbanProjectsInProgress') }}</option>
                 <option value="DONE">{{ t('kanbanProjectsDone') }}</option>
@@ -204,9 +204,9 @@ const onProjectStatusChange = (id: string, event: Event) => {
 .kanban-status{display:grid;gap:4px}
 /* O rótulo fica só para leitores de tela: repetido em cada cartão ele polui o quadro. */
 .kanban-status>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.kanban-status select{width:100%;height:34px;padding:0 10px;border:1px solid var(--color-border);border-radius:9px;background:color-mix(in srgb,var(--color-bg) 45%,var(--color-surface));color:var(--color-text);font:500 12.5px var(--font-body)}
-.kanban-status select:hover{border-color:var(--color-border-strong)}
-.kanban-status select:disabled{opacity:.6;cursor:default}
+.kanban-status select{height:34px;padding:0 30px 0 10px;border-radius:9px;background-color:color-mix(in srgb,var(--color-bg) 45%,var(--color-surface));background-position:right 10px center;font:500 12.5px var(--font-body)}
+.kanban-status select:hover:not(:disabled){border-color:var(--color-border-strong)}
+.kanban-status select:disabled{opacity:.6;cursor:not-allowed}
 .kanban-column .empty-note{padding:18px 10px;text-align:center}
 @media(max-width:900px){.kanban-board{grid-template-columns:repeat(4,minmax(210px,1fr))}.kanban-board.projects{grid-template-columns:repeat(3,minmax(220px,1fr))}}
 @media(max-width:600px){

@@ -56,9 +56,9 @@ const choose = async () => {
 .audio-picker{display:grid;gap:6px}
 .audio-label{font-size:12.5px;font-weight:600;color:var(--color-muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.audio-chip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-bg)}
+.audio-chip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface)}
 .audio-chip-info{min-width:0;display:grid;gap:2px}
-.audio-name{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.audio-name{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .muted{color:var(--color-muted);font-size:12px}
-.audio-hint{margin:0;font-size:12px;color:var(--color-subtle)}
+.audio-hint{margin:0;font-size:12px;color:var(--color-muted)}
 </style>

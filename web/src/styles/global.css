@@ -42,6 +42,7 @@
   --color-danger-soft: #fae8e1;
   --color-warning: #a9761c;
   --color-warning-soft: #f8efd8;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%236b6459' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 [data-theme=dark] {
@@ -69,6 +70,7 @@
   --color-danger-soft: #3b241c;
   --color-warning: #e3b96b;
   --color-warning-soft: #3a2f1a;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%23b6afa0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* ============================================================
@@ -269,6 +271,8 @@ nav { display: grid; gap: 4px; margin-top: 30px }
 
 .link { border: 0; background: none; color: var(--color-primary); font: 600 12.5px var(--font-body); cursor: pointer; padding: 2px }
 .link:hover { text-decoration: underline }
+.link.danger { color: var(--color-danger) }
+.link:disabled { opacity: .5; cursor: not-allowed; text-decoration: none }
 
 .round {
   height: 34px;
@@ -289,7 +293,7 @@ nav { display: grid; gap: 4px; margin-top: 30px }
 
 .field { display: grid; gap: 6px }
 .field > span { font-size: 12.5px; font-weight: 600; color: var(--color-muted) }
-.field input, .field textarea, .select {
+.field input, .field textarea, .field select, .select {
   width: 100%;
   border: 1px solid var(--color-border-strong);
   border-radius: 10px;
@@ -298,15 +302,30 @@ nav { display: grid; gap: 4px; margin-top: 30px }
   font: 400 14px var(--font-body);
   transition: border-color .15s, box-shadow .15s;
 }
-.field input, .select { height: 40px; padding: 0 12px }
+.field input, .field select, .select { height: 40px; padding: 0 12px }
+.field select, .select {
+  appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+  background-image: var(--select-arrow);
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px 8px;
+}
+.field select:hover:not(:disabled), .select:hover:not(:disabled) { border-color: var(--color-border-strong) }
 .field textarea { min-height: 72px; padding: 10px 12px; resize: vertical }
 .field input::placeholder, .field textarea::placeholder { color: var(--color-subtle) }
-.field input:focus-visible, .field textarea:focus-visible, .select:focus-visible {
+.field input:focus-visible, .field textarea:focus-visible, .field select:focus-visible, .select:focus-visible {
   outline: none;
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 18%, transparent);
 }
-.field input:disabled { background: var(--color-bg); color: var(--color-muted) }
+.field input:disabled, .field select:disabled, .select:disabled {
+  background-color: var(--color-bg);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: .75;
+}
 .form-error {
   margin: 0;
   padding: 10px 12px;
@@ -377,6 +396,31 @@ nav { display: grid; gap: 4px; margin-top: 30px }
   color: var(--color-muted);
   font-size: 13px;
 }
+
+/* Modal compartilhado */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(9, 9, 11, .55);
+}
+.modal {
+  width: min(420px, 100%);
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .28);
+}
+.modal h2 { margin: 0 0 8px; font: 600 18px var(--font-heading) }
+.modal > p { margin: 0 0 16px; color: var(--color-muted); font-size: 14px; line-height: 1.5 }
+.modal .modal-error { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: var(--color-danger-soft); color: var(--color-danger) }
+.modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap }
 
 /* ============================================================
    Landing e login
@@ -1059,6 +1103,7 @@ nav { display: grid; gap: 4px; margin-top: 30px }
   .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 20px 18px 48px }
   .landing-copy h1 { font-size: 36px }
   .login-card { padding: 22px }
+  .modal { padding: 20px }
   .landing-footer { flex-wrap: wrap; justify-content: center; text-align: center; padding: 16px 18px 24px }
   .pomodoro-widget { right: 12px; bottom: 12px; left: 12px; justify-content: space-between }
   .widget-time { min-width: 0 }

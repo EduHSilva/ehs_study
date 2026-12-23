@@ -270,14 +270,6 @@ const dropNoteOnFolder = async (folderId: string) => {
 .note-preview :deep(th),.note-preview :deep(td){padding:6px 10px;border:1px solid var(--color-border);text-align:left}
 .note-preview :deep(th){background:var(--color-bg)}
 .note-preview :deep(input[type=checkbox]){margin-right:6px}
-.modal-backdrop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:rgba(9,9,11,.55)}
-.modal{width:min(420px,100%);padding:24px;border:1px solid var(--color-border);border-radius:16px;background:var(--color-surface);color:var(--color-text);box-shadow:0 24px 60px rgba(0,0,0,.28)}
-.modal h2{margin:0 0 8px;font:600 18px var(--font-heading)}
-.modal p{margin:0 0 16px;color:var(--color-muted);font-size:14px;line-height:1.5}
-.modal .modal-error{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:var(--color-danger-soft);color:var(--color-danger)}
-.modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
 .footer-actions{display:flex;align-items:center;gap:16px}
-.danger{color:var(--color-danger)}
-.danger:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:600px){.note-cards{grid-template-columns:1fr;max-height:none;padding:0 16px 16px}}
 </style>

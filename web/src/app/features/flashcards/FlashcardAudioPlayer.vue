@@ -98,12 +98,13 @@ onBeforeUnmount(revoke)
 </template>
 
 <style scoped>
-.audio-player{display:grid;gap:8px;margin:0 0 14px;padding:12px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-bg)}
-.audio-player-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.audio-label{font-size:12px;font-weight:700;color:var(--color-muted);text-transform:uppercase;letter-spacing:.04em}
+.audio-player{display:grid;gap:10px;margin:12px 0 0;padding:12px 14px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface)}
+.audio-player-head{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.audio-label{font-size:12.5px;font-weight:600;color:var(--color-muted)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.muted{color:var(--color-muted);font-size:12px}
+.muted{min-width:0;color:var(--color-muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .audio-lost{display:grid;gap:8px}
-.audio-element{width:100%}
+.audio-lost .form-error{margin:0}
+.audio-element{width:100%;accent-color:var(--color-primary)}
 .audio-hint{margin:0;font-size:12px;color:var(--color-muted)}
 </style>
