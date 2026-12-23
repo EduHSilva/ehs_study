@@ -52,6 +52,10 @@ docker compose up -d --build
 - A rede externa padrão é `ehs_microservices_default`. Em produção use
   `EHS_MICROSERVICES_NETWORK=ehs_microservices_backend`.
 - `VITE_BASE_PATH=/app/study/` e `VITE_API_BASE_URL=/` (same-origin) são definidos no build.
+- As variáveis `VITE_*` do build Docker (`VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_DRIVE_*`) são
+  interpoladas pelo `docker compose` a partir do `.env` na **raiz** do repositório. No
+  desenvolvimento local (`cd web && npm run dev`), o Vite lê `web/.env`; mantenha as mesmas
+  chaves nos dois arquivos. Chaves ausentes são listadas no console do navegador.
 - A imagem publicada pelo GitHub Actions é `ghcr.io/eduhsilva/study-ui`
   (tags `latest` e `<sha>`), gerada por `.github/workflows/build.yml`. Para usar a imagem
   publicada em produção, use o compose dedicado (rede padrão `ehs_microservices_backend`):

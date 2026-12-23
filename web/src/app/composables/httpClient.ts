@@ -3,6 +3,12 @@ import { resetSessionCache } from './useSessionCache'
 export const AUTH_STORAGE_KEY = 'studyflow-auth'
 export const UNAUTHORIZED_EVENT = 'studyflow:unauthorized'
 
+if (!import.meta.env.VITE_API_BASE_URL && typeof console !== 'undefined') {
+  console.warn(
+    '[http] VITE_API_BASE_URL ausente: toda chamada à API falha (inclusive login). Defina no .env de web/ (dev local) ou no .env da raiz/CI (Docker).'
+  )
+}
+
 export function clearStoredSession() {
   try {
     localStorage.removeItem(AUTH_STORAGE_KEY)

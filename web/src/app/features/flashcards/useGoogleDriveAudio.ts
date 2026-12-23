@@ -18,7 +18,23 @@ const GAPI_SRC = 'https://apis.google.com/js/api.js'
 const DRIVE_CLIENT_ID = import.meta.env.VITE_GOOGLE_DRIVE_CLIENT_ID ?? ''
 const DRIVE_API_KEY = import.meta.env.VITE_GOOGLE_DRIVE_API_KEY ?? ''
 const PICKER_APP_ID = import.meta.env.VITE_GOOGLE_DRIVE_APP_ID ?? ''
-const DRIVE_ENABLED = DRIVE_CLIENT_ID.length > 0 && DRIVE_API_KEY.length > 0 && PICKER_APP_ID.length > 0
+const DRIVE_ENV_KEYS = [
+  ['VITE_GOOGLE_DRIVE_CLIENT_ID', DRIVE_CLIENT_ID],
+  ['VITE_GOOGLE_DRIVE_API_KEY', DRIVE_API_KEY],
+  ['VITE_GOOGLE_DRIVE_APP_ID', PICKER_APP_ID]
+] as const
+const MISSING_DRIVE_ENV_KEYS = DRIVE_ENV_KEYS.filter(([, value]) => value.length === 0).map(([key]) => key)
+const DRIVE_ENABLED = MISSING_DRIVE_ENV_KEYS.length === 0
+
+if (MISSING_DRIVE_ENV_KEYS.length > 0 && typeof console !== 'undefined') {
+  console.warn(
+    `[flashcards/audio] Áudio do Google Drive desabilitado. Defina no .env de web/ (dev local) ou no .env da raiz/CI (Docker): ${MISSING_DRIVE_ENV_KEYS.join(', ')}`
+  )
+} else if (PICKER_APP_ID && !/^\d+$/.test(PICKER_APP_ID) && typeof console !== 'undefined') {
+  console.warn(
+    '[flashcards/audio] VITE_GOOGLE_DRIVE_APP_ID deve ser o número do projeto do Google Cloud (prefixo numérico do client ID), não o project ID.'
+  )
+}
 
 class DriveAudioAuthError extends Error {
   constructor(message: string) {

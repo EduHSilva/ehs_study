@@ -85,6 +85,9 @@ export function loadGoogleIdentityScript(): Promise<GoogleNamespace> {
 export function useGoogleIdentity(container: Ref<HTMLElement | null>, onCredential: (idToken: string) => void) {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
   const enabled = clientId.length > 0
+  if (!enabled && typeof console !== 'undefined') {
+    console.warn('[auth/google] VITE_GOOGLE_CLIENT_ID ausente: botão "Entrar com Google" desabilitado. Defina no .env de web/ (dev local) ou no .env da raiz/CI (Docker).')
+  }
   const failed = ref(false)
   const { theme } = useTheme()
 

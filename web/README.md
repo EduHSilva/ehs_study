@@ -10,7 +10,10 @@ mesmo backend usado pelo app Android em `../app`.
 
 ## Configuração
 
-Copie `.env.example` para `.env` e preencha:
+Copie `.env.example` para `.env` (em `web/`) e preencha. O Vite lê **apenas** `web/.env` em
+`npm run dev`/`npm run build`; o `.env` da raiz é usado pelo `docker compose` para interpolar os
+build args do Dockerfile — mantenha as mesmas chaves nos dois quando usar as duas formas. Se
+faltar alguma chave, o console do navegador avisa quais estão ausentes.
 
 ```bash
 VITE_API_BASE_URL=http://localhost:3000
