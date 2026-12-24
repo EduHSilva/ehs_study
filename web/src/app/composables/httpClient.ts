@@ -62,6 +62,14 @@ export function unwrap<T>(res: DefaultResponse<T>): T {
   throw new Error(res?.message ?? 'Resposta inesperada da API')
 }
 
+/** Erro HTTP com o status e a `message` do `DefaultResponse` do backend. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 function clientTimeZone(): string | null {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || null
@@ -94,14 +102,17 @@ export async function httpClient<T>(path: string, init?: RequestInit): Promise<T
     ...init?.headers
   }
   const response = await fetch(`${baseUrl}${path}`, { ...init, headers })
-  if (response.status === 401) notifyUnauthorized()
+  // 401 em login/cadastro é credencial inválida ou Google sem vínculo — não é sessão
+  // expirada e não deve disparar o evento que derruba a sessão.
+  const isAuthAttempt = path === '/users/auth/login' || path === '/users/auth/register'
+  if (response.status === 401 && !isAuthAttempt) notifyUnauthorized()
   if (!response.ok) {
     const message = await response
       .clone()
       .json()
       .then((body: DefaultResponse<unknown>) => body?.message ?? null)
       .catch(() => null)
-    throw new Error(message || `Falha na API (${response.status})`)
+    throw new ApiError(message || `Falha na API (${response.status})`, response.status)
   }
   return response.json() as Promise<T>
 }

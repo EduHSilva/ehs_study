@@ -108,6 +108,11 @@ export interface MockState {
   flashcards?: MockFlashcard[]
   simulations?: MockSimulation[]
   requests?: MockRequest[]
+  registerFailure?: { status: number; message: string }
+  googleLinkFailure?: { status: number; message: string }
+  googleUnlinkFailure?: { status: number; message: string }
+  googleLinked?: boolean
+  googleEmail?: string | null
   nextProjectId?: number
   nextFolderId?: number
   nextNoteId?: number
@@ -125,7 +130,10 @@ const USER = {
   lastLogin: null,
   token: null,
   course: 'História',
-  avatarUrl: null
+  avatarUrl: null,
+  cpf: '52998224725',
+  googleLinked: false,
+  googleEmail: null as string | null
 }
 
 const DEFAULT_DASHBOARD: DashboardPayload = {
@@ -134,8 +142,8 @@ const DEFAULT_DASHBOARD: DashboardPayload = {
   notes: []
 }
 
-function envelope(data: unknown) {
-  return { message: 'ok', data, links: null }
+function envelope(data: unknown, message = 'ok') {
+  return { message, data, links: null }
 }
 
 function localDayKey(date = new Date()): string {
@@ -143,8 +151,12 @@ function localDayKey(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-async function fulfill(route: Route, data: unknown, status = 200) {
-  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(envelope(data)) })
+async function fulfill(route: Route, data: unknown, status = 200, message = 'ok') {
+  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(envelope(data, message)) })
+}
+
+async function fulfillError(route: Route, status: number, message: string) {
+  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(envelope(null, message)) })
 }
 
 export async function signIn(page: Page) {
@@ -161,12 +173,87 @@ export async function signIn(page: Page) {
   })
 }
 
+/** Stub do Google Identity Services: desenha um botão que devolve `credential` ao clicar. */
+export async function mockGoogleIdentity(page: Page, credential = 'google-id-token') {
+  await page.addInitScript((token: string) => {
+    let lastCallback: ((response: { credential?: string }) => void) | null = null
+    ;(window as unknown as { google: unknown }).google = {
+      accounts: {
+        id: {
+          initialize(config: { callback: (response: { credential?: string }) => void }) {
+            lastCallback = config.callback
+          },
+          renderButton(parent: HTMLElement) {
+            const button = document.createElement('button')
+            button.type = 'button'
+            button.textContent = 'Continuar com Google'
+            button.addEventListener('click', () => lastCallback?.({ credential: token }))
+            parent.replaceChildren(button)
+          }
+        }
+      }
+    }
+  }, credential)
+}
+
 export async function mockApi(page: Page, state: MockState) {
-  await page.route('**/users/auth/me', route => fulfill(route, USER))
+  state.requests ??= []
+  const user = {
+    ...USER,
+    googleLinked: state.googleLinked ?? false,
+    googleEmail: state.googleEmail ?? null
+  }
+  const record = (method: string, path: string, body?: unknown) => {
+    state.requests!.push({ method, path, body })
+  }
+
+  await page.route('**/users/auth/me', route => fulfill(route, user))
 
   await page.route('**/users/auth/login', async route => {
-    const body = route.request().postDataJSON() as { email?: string } | null
-    await fulfill(route, { ...USER, email: body?.email ?? USER.email, token: 'test-token' })
+    const body = route.request().postDataJSON() as { email?: string; tokenGmail?: string } | null
+    record('POST', '/users/auth/login', body)
+    if (body?.tokenGmail && !user.googleLinked) {
+      return fulfillError(
+        route,
+        401,
+        'Conta Google não vinculada. Entre com e-mail e senha e vincule o Google no seu perfil.'
+      )
+    }
+    await fulfill(route, { ...user, email: body?.email ?? user.email, token: 'test-token' })
+  })
+
+  await page.route('**/users/auth/register', async route => {
+    const body = route.request().postDataJSON() as Record<string, unknown> | null
+    record('POST', '/users/auth/register', body)
+    if (state.registerFailure) {
+      return fulfillError(route, state.registerFailure.status, state.registerFailure.message)
+    }
+    await fulfill(route, null, 202)
+  })
+
+  await page.route('**/users/auth/google/link', async route => {
+    const body = route.request().postDataJSON() as Record<string, unknown> | null
+    record('POST', '/users/auth/google/link', body)
+    if (state.googleLinkFailure) {
+      return fulfillError(route, state.googleLinkFailure.status, state.googleLinkFailure.message)
+    }
+    user.googleLinked = true
+    user.googleEmail = 'ana@gmail.com'
+    state.googleLinked = true
+    state.googleEmail = user.googleEmail
+    await fulfill(route, null, 200, 'Conta Google vinculada com sucesso')
+  })
+
+  await page.route('**/users/auth/google/unlink', async route => {
+    record('DELETE', '/users/auth/google/unlink')
+    if (state.googleUnlinkFailure) {
+      return fulfillError(route, state.googleUnlinkFailure.status, state.googleUnlinkFailure.message)
+    }
+    user.googleLinked = false
+    user.googleEmail = null
+    state.googleLinked = false
+    state.googleEmail = null
+    await fulfill(route, null, 200, 'Conta Google desvinculada com sucesso')
   })
 
   await page.route(url => url.pathname === '/tasks' || url.pathname.startsWith('/tasks/'), async route => {

@@ -1,5 +1,6 @@
 package com.studyflow.app.feature.profile
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,21 +18,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PrivacyTip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,7 +49,11 @@ import com.studyflow.app.core.ui.components.FieldLabel
 import com.studyflow.app.core.ui.components.InitialAvatar
 import com.studyflow.app.core.ui.components.Subtitle
 import com.studyflow.app.core.ui.theme.StudyFlowTheme
+import com.studyflow.app.domain.auth.Cpf
+import com.studyflow.app.feature.auth.GoogleSignIn
+import com.studyflow.app.ui.LocalContainer
 import com.studyflow.app.ui.appViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun ProfileScreen() {
@@ -53,9 +62,23 @@ fun ProfileScreen() {
     val session by vm.session.collectAsStateWithLifecycle()
     val s = LocalStrings.current
     val context = LocalContext.current
+    val container = LocalContainer.current
+    val activity = context as? Activity
+    val scope = rememberCoroutineScope()
 
     val user = session?.user
     var name by rememberSaveable(user?.name) { mutableStateOf(user?.name.orEmpty()) }
+    var showUnlinkConfirm by rememberSaveable { mutableStateOf(false) }
+    val cpfValue = user?.cpf?.takeIf { it.isNotBlank() }?.let { Cpf.format(it) } ?: "—"
+    val googleLinked = user?.googleLinked == true
+    val googleEmail = user?.googleEmail
+    val googleStatus = when {
+        !googleLinked -> s["googleAccountNotLinked"]
+        !googleEmail.isNullOrBlank() -> s.format("googleAccountLinkedEmail", "email" to googleEmail)
+        else -> s["googleAccountLinked"]
+    }
+    val googleError = state.googleErrorMessage ?: state.googleErrorKey?.let { s[it] }
+    val googleSuccess = state.googleSuccessMessage ?: state.googleSuccessKey?.let { s[it] }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -104,6 +127,17 @@ fun ProfileScreen() {
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = user?.email.orEmpty(),
+                    onValueChange = {},
+                    enabled = false,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(Modifier.height(14.dp))
+                FieldLabel(s["cpfLabel"])
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = cpfValue,
                     onValueChange = {},
                     enabled = false,
                     singleLine = true,
@@ -160,6 +194,97 @@ fun ProfileScreen() {
 
         item {
             ContentCard {
+                Text(s["googleAccountTitle"], style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    googleStatus,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (googleLinked) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (googleLinked) StudyFlowTheme.colors.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                if (googleError != null) {
+                    Spacer(Modifier.height(12.dp))
+                    ErrorBanner(message = googleError)
+                }
+                if (googleSuccess != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = googleSuccess,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = StudyFlowTheme.colors.success,
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                if (googleLinked) {
+                    OutlinedButton(
+                        onClick = { showUnlinkConfirm = true },
+                        enabled = !state.googlePending,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        if (state.googlePending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(if (state.googlePending) s["googleUnlinking"] else s["googleUnlinkAction"])
+                    }
+                } else {
+                    Text(
+                        s["googleLinkHint"],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    if (container.googleLoginEnabled && activity != null) {
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val token = runCatching {
+                                        GoogleSignIn.requestIdToken(activity, container.googleWebClientId)
+                                    }.getOrNull()
+                                    if (token != null) vm.linkGoogle(token) else vm.reportGoogleLinkFailure()
+                                }
+                            },
+                            enabled = !state.googlePending,
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            if (state.googlePending) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                            } else {
+                                Text("G", fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(s["googleLinkAction"])
+                        }
+                    } else {
+                        Text(
+                            s["googleLinkUnavailable"],
+                            style = MaterialTheme.typography.bodySmall,
+                            color = StudyFlowTheme.colors.subtle,
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            ContentCard {
                 TextButton(
                     onClick = { openExternal(context, privacyPolicyUrl) },
                     modifier = Modifier.fillMaxWidth(),
@@ -174,5 +299,28 @@ fun ProfileScreen() {
                 }
             }
         }
+    }
+
+    if (showUnlinkConfirm) {
+        AlertDialog(
+            onDismissRequest = { showUnlinkConfirm = false },
+            title = { Text(s["googleUnlinkAction"]) },
+            text = { Text(s["googleUnlinkConfirm"]) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showUnlinkConfirm = false
+                        vm.unlinkGoogle()
+                    },
+                ) {
+                    Text(s["confirmAction"])
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUnlinkConfirm = false }) {
+                    Text(s["cancelAction"])
+                }
+            },
+        )
     }
 }

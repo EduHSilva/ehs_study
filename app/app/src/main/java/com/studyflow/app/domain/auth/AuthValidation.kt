@@ -6,6 +6,7 @@ object AuthValidation {
         INVALID_EMAIL("invalidEmail"),
         PASSWORD_TOO_SHORT("passwordTooShort"),
         USERNAME_TOO_SHORT("usernameTooShort"),
+        INVALID_CPF("invalidCpf"),
     }
 
     private val emailPattern = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
@@ -16,10 +17,11 @@ object AuthValidation {
         else -> null
     }
 
-    fun registerError(email: String, username: String, password: String): Error? = when {
+    fun registerError(email: String, username: String, password: String, cpf: String): Error? = when {
         !emailPattern.matches(email.trim()) -> Error.INVALID_EMAIL
         username.trim().length < 2 -> Error.USERNAME_TOO_SHORT
         password.length < 6 -> Error.PASSWORD_TOO_SHORT
+        !Cpf.isValid(cpf) -> Error.INVALID_CPF
         else -> null
     }
 

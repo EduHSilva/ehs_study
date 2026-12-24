@@ -9,6 +9,9 @@ data class AuthUser(
     val email: String = "",
     val course: String? = null,
     val avatarUrl: String? = null,
+    val cpf: String? = null,
+    val googleLinked: Boolean = false,
+    val googleEmail: String? = null,
 )
 
 @Serializable

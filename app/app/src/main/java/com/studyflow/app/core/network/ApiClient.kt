@@ -2,6 +2,7 @@ package com.studyflow.app.core.network
 
 import com.studyflow.app.BuildConfig
 import com.studyflow.app.core.session.SessionManager
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -12,6 +13,9 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
+
+@Serializable
+private data class ErrorEnvelope(val message: String? = null)
 
 /**
  * Cliente HTTP único. Injeta o Bearer token, manda `X-User-ID` nas chamadas de `/tasks`
@@ -30,6 +34,7 @@ class ApiClient(
     }
 
     private val client = OkHttpClient.Builder()
+        .addInterceptor(ErrorInterceptor(json))
         .addInterceptor(AuthInterceptor(sessionManager))
         .addInterceptor(
             HttpLoggingInterceptor().apply {
@@ -60,8 +65,29 @@ class ApiClient(
                 sessionManager.userId?.let { builder.header("X-User-ID", it) }
             }
             val response = chain.proceed(builder.build())
-            if (response.code == 401) sessionManager.expire()
+            // 401 em login/cadastro é credencial inválida ou Google sem vínculo — não é
+            // sessão expirada e não deve derrubar o estado de sessão.
+            val path = original.url.encodedPath
+            val isAuthAttempt = path.endsWith("/users/auth/login") || path.endsWith("/users/auth/register")
+            if (response.code == 401 && !isAuthAttempt) sessionManager.expire()
             return response
+        }
+    }
+
+    /** Converte respostas não-2xx em [ApiException] com a `message` do DefaultResponse. */
+    private class ErrorInterceptor(private val json: Json) : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val response = chain.proceed(chain.request())
+            if (response.isSuccessful) return response
+            val raw = response.body?.string()
+            val message = raw?.let {
+                runCatching { json.decodeFromString(ErrorEnvelope.serializer(), it).message }.getOrNull()
+            }
+            response.close()
+            throw ApiException(
+                message?.takeIf { it.isNotBlank() } ?: "Falha na API (${response.code})",
+                response.code,
+            )
         }
     }
 

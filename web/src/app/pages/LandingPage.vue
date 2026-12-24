@@ -4,6 +4,7 @@ import LanguageToggle from '../components/LanguageToggle.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import { useGoogleIdentity } from '../composables/useGoogleIdentity'
 import { useI18n } from '../composables/useI18n'
+import { formatCpf } from '../features/auth/cpf'
 import { useAuth } from '../features/auth/useAuth'
 
 const { t } = useI18n()
@@ -13,7 +14,9 @@ const mode = ref<'login' | 'register'>('login')
 const email = ref('')
 const password = ref('')
 const username = ref('')
+const cpf = ref('')
 const showPassword = ref(false)
+const registerGoogleToken = ref<string | null>(null)
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}assets/${name}`
 
@@ -22,11 +25,24 @@ const { enabled: googleEnabled, failed: googleFailed } = useGoogleIdentity(googl
   void loginWithGoogle(idToken)
 })
 
+// No cadastro o Google é opcional: o ID token só é enviado como `tokenGmail` no submit.
+const registerGoogleButton = ref<HTMLElement | null>(null)
+const { enabled: registerGoogleEnabled, failed: registerGoogleFailed } = useGoogleIdentity(registerGoogleButton, (idToken) => {
+  registerGoogleToken.value = idToken
+  registerError.value = null
+})
+
 const submit = () => {
   if (mode.value === 'login') {
     void login(email.value, password.value)
   } else {
-    void register({ email: email.value, username: username.value, password: password.value })
+    void register({
+      email: email.value,
+      username: username.value,
+      password: password.value,
+      cpf: cpf.value,
+      tokenGmail: registerGoogleToken.value ?? undefined
+    })
   }
 }
 
@@ -39,6 +55,7 @@ const switchMode = (next: 'login' | 'register') => {
 
 const goLogin = () => {
   registerSuccess.value = false
+  registerGoogleToken.value = null
   mode.value = 'login'
 }
 </script>
@@ -103,6 +120,19 @@ const goLogin = () => {
           <input v-model="email" type="email" autocomplete="email" :placeholder="t('emailPlaceholder')" required />
         </label>
         <label class="field">
+          <span>{{ t('cpfLabel') }}</span>
+          <input
+            :value="cpf"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            maxlength="14"
+            :placeholder="t('cpfPlaceholder')"
+            required
+            @input="cpf = formatCpf(($event.target as HTMLInputElement).value)"
+          />
+        </label>
+        <label class="field">
           <span>{{ t('passwordLabel') }}</span>
           <div class="password-field">
             <input v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="••••••••" minlength="6" required />
@@ -111,6 +141,16 @@ const goLogin = () => {
             </button>
           </div>
         </label>
+        <template v-if="registerGoogleEnabled || registerGoogleFailed">
+          <div class="or-divider"><span>{{ t('or') }}</span></div>
+          <p class="google-link-label">{{ t('registerGoogleLinkLabel') }}</p>
+          <template v-if="registerGoogleToken">
+            <p class="form-success">{{ t('registerGoogleLinked') }}</p>
+            <button class="link-btn" type="button" @click="registerGoogleToken = null">{{ t('registerGoogleRemove') }}</button>
+          </template>
+          <div v-else ref="registerGoogleButton" class="google-slot" />
+          <p v-if="registerGoogleFailed" class="form-hint">{{ t('googleUnavailable') }}</p>
+        </template>
         <p v-if="registerError" class="form-error">{{ registerError }}</p>
         <button class="button" type="submit" :disabled="registerPending">{{ registerPending ? t('registering') : t('registerAction') }}</button>
         <button class="link-btn" type="button" @click="switchMode('login')">{{ t('alreadyHaveAccount') }} <em>{{ t('goToLogin') }}</em></button>
@@ -128,6 +168,7 @@ const goLogin = () => {
 /* O botão do Google é um iframe: o slot reserva a altura para a página não pular quando ele
    carrega, e centraliza o iframe que o Google injeta. */
 .google-slot{display:grid;place-items:center;min-height:44px}
+.google-link-label{margin:0;font-size:12px;font-weight:600;color:var(--color-muted);text-align:center}
 .or-divider{display:flex;align-items:center;gap:12px;color:var(--color-subtle);font-size:12px}
 .or-divider:before,.or-divider:after{content:'';flex:1;height:1px;background:var(--color-border)}
 .form-hint{margin:0;font-size:12px;color:var(--color-subtle);text-align:center}
