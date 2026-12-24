@@ -8,6 +8,7 @@ import com.studyflow.app.core.session.SessionManager
 import com.studyflow.app.core.settings.AppSettings
 import com.studyflow.app.data.remote.AuthApi
 import com.studyflow.app.data.remote.DashboardApi
+import com.studyflow.app.data.remote.FlashcardsApi
 import com.studyflow.app.data.remote.FocusApi
 import com.studyflow.app.data.remote.NotesApi
 import com.studyflow.app.data.remote.ProjectsApi
@@ -15,6 +16,7 @@ import com.studyflow.app.data.remote.ReviewApi
 import com.studyflow.app.data.remote.TasksApi
 import com.studyflow.app.data.repository.AuthRepository
 import com.studyflow.app.data.repository.DashboardRepository
+import com.studyflow.app.data.repository.FlashcardsRepository
 import com.studyflow.app.data.repository.FocusRepository
 import com.studyflow.app.data.repository.NotesRepository
 import com.studyflow.app.data.repository.ProjectsRepository
@@ -42,6 +44,7 @@ class AppContainer(context: Context) {
     val tasksRepository = TasksRepository(retrofit.create(TasksApi::class.java))
     val notesRepository = NotesRepository(retrofit.create(NotesApi::class.java))
     val focusRepository = FocusRepository(retrofit.create(FocusApi::class.java))
+    val flashcardsRepository = FlashcardsRepository(retrofit.create(FlashcardsApi::class.java))
     val projectsRepository = ProjectsRepository(retrofit.create(ProjectsApi::class.java))
     val reviewRepository = ReviewRepository(retrofit.create(ReviewApi::class.java))
 

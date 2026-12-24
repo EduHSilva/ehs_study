@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.ViewKanban
 import androidx.compose.material3.BottomAppBarDefaults
@@ -75,6 +76,7 @@ import com.studyflow.app.feature.auth.AuthScreen
 import com.studyflow.app.feature.auth.BrandMark
 import com.studyflow.app.feature.auth.SessionViewModel
 import com.studyflow.app.feature.dashboard.DashboardScreen
+import com.studyflow.app.feature.flashcards.FlashcardsScreen
 import com.studyflow.app.feature.kanban.KanbanScreen
 import com.studyflow.app.feature.notes.NotesLeaveGuard
 import com.studyflow.app.feature.notes.NotesNavigation
@@ -100,6 +102,7 @@ private val drawerDestinations = listOf(
     Destination(Routes.NOTES, Icons.Filled.Description, "notes"),
     Destination(Routes.TASKS, Icons.Filled.Checklist, "tasks"),
     Destination(Routes.KANBAN, Icons.Filled.ViewKanban, "kanban"),
+    Destination(Routes.FLASHCARDS, Icons.Filled.Style, "flashcards"),
     Destination(Routes.PROJECTS, Icons.Filled.School, "projects"),
     Destination(Routes.PROFILE, Icons.Filled.Person, "profile"),
 )
@@ -157,6 +160,7 @@ private fun MainScaffold(user: AuthUser, onLogout: () -> Unit) {
         Routes.NOTES -> s["notesTitle"]
         Routes.TASKS -> s["tasks"]
         Routes.KANBAN -> s["kanban"]
+        Routes.FLASHCARDS -> s["flashcardsTitle"]
         Routes.PROJECTS, Routes.PROJECT_DETAIL -> s["projectsTitle"]
         Routes.PROFILE -> s["profileTitle"]
         else -> s["dashboard"]
@@ -252,6 +256,7 @@ private fun MainScaffold(user: AuthUser, onLogout: () -> Unit) {
                     composable(Routes.NOTES) { NotesScreen() }
                     composable(Routes.TASKS) { TasksScreen() }
                     composable(Routes.KANBAN) { KanbanScreen() }
+                    composable(Routes.FLASHCARDS) { FlashcardsScreen() }
                     composable(Routes.PROJECTS) {
                         ProjectsScreen(onOpenProject = { id -> navController.navigate(Routes.projectDetail(id)) })
                     }

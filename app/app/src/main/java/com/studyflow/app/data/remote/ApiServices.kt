@@ -123,6 +123,33 @@ interface ProjectsApi {
     suspend fun updateVersion(@Path("id") id: String, @Body body: VersionRequest): Envelope<VersionDto>
 }
 
+interface FlashcardsApi {
+    @GET("study/flashcards/decks")
+    suspend fun decks(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 100,
+    ): Envelope<FlashcardDeckPageDto>
+
+    @GET("study/flashcards/decks/{deckId}/cards")
+    suspend fun cards(
+        @Path("deckId") deckId: String,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 500,
+    ): Envelope<FlashcardPageDto>
+
+    @GET("study/flashcards/due")
+    suspend fun due(
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 500,
+    ): Envelope<FlashcardPageDto>
+
+    @POST("study/flashcards/cards/{id}/review")
+    suspend fun reviewCard(
+        @Path("id") id: String,
+        @Body body: FlashcardReviewRequest,
+    ): Envelope<FlashcardDto>
+}
+
 interface ReviewApi {
     @GET("study/review/report")
     suspend fun report(): Envelope<ReviewReportDto>

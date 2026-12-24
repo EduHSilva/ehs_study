@@ -266,6 +266,51 @@ data class StageBulkDto(
 @Serializable
 data class VersionRequest(val idProject: String, val title: String, val dueDate: String)
 
+
+// ---------------------------------------------------------------------------
+// Flashcards
+// ---------------------------------------------------------------------------
+
+@Serializable
+data class FlashcardAudioDto(
+    val provider: String? = null,
+    val fileId: String? = null,
+    val name: String? = null,
+    val mimeType: String? = null,
+    val sizeBytes: Long? = null,
+)
+
+@Serializable
+data class FlashcardDto(
+    val id: String = "",
+    val deckId: String? = null,
+    val front: String? = null,
+    val back: String? = null,
+    val dueDate: String? = null,
+    val intervalDays: Int? = null,
+    val easeFactor: Double? = null,
+    val repetitions: Int? = null,
+    val lastReviewedAt: String? = null,
+    val audio: FlashcardAudioDto? = null,
+)
+
+@Serializable
+data class FlashcardPageDto(val items: List<FlashcardDto>? = null)
+
+@Serializable
+data class FlashcardDeckDto(
+    val id: String = "",
+    val name: String? = null,
+    val description: String? = null,
+    val dueCount: Long? = null,
+)
+
+@Serializable
+data class FlashcardDeckPageDto(val items: List<FlashcardDeckDto>? = null)
+
+@Serializable
+data class FlashcardReviewRequest(val quality: String)
+
 // ---------------------------------------------------------------------------
 // Review
 // ---------------------------------------------------------------------------
