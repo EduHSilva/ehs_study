@@ -7,18 +7,43 @@ import { useI18n } from '../composables/useI18n'
 import type { AppPage } from '../composables/useNavigation'
 import { useNotes } from '../features/notes/useNotes'
 import { useSimulation } from '../features/simulations/useSimulation'
+import type { SimulationSummary } from '../features/simulations/types'
 
 defineEmits<{ navigate: [page: AppPage] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { folders, loading: notesLoading, error: notesError, load: loadNotes } = useNotes()
-const { simulation, loading, error, answers, submitted, generate, choose, submit, score, reset } = useSimulation()
+const {
+  simulation,
+  loading,
+  detailLoading,
+  submitting,
+  deletingId,
+  error,
+  answers,
+  submitted,
+  history,
+  historyLoading,
+  historyError,
+  loadHistory,
+  generate,
+  openSimulation,
+  choose,
+  submit,
+  score,
+  redo,
+  reset,
+  removeSimulation
+} = useSimulation()
 
 const selectedFolderIds = ref<string[]>([])
 const selectedNoteIds = ref<string[]>([])
 const questionCount = ref(5)
 const difficulty = ref<'easy' | 'medium' | 'hard'>('medium')
 
-onMounted(() => { void loadNotes() })
+onMounted(() => {
+  void loadNotes()
+  void loadHistory()
+})
 
 const allNotes = computed(() => folders.value.flatMap(f => f.notes.map(n => ({ ...n, folderName: f.name }))))
 
@@ -45,6 +70,45 @@ const run = async () => {
 }
 
 const result = computed(() => score())
+
+const formatDate = (value: string | null | undefined) => {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat(locale.value === 'en' ? 'en-US' : 'pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  }).format(date)
+}
+
+const difficultyLabel = (value: string) => {
+  const labels: Record<string, string> = {
+    easy: t('simulationEasy'),
+    medium: t('simulationMedium'),
+    hard: t('simulationHard')
+  }
+  return labels[value] ?? value
+}
+
+const summaryMeta = (item: SimulationSummary) => [
+  formatDate(item.createdAt),
+  t('simulationQuestionsCount', { count: item.questionCount }),
+  difficultyLabel(item.difficulty)
+].join(' · ')
+
+const summaryStats = (item: SimulationSummary) => {
+  if (!item.attemptsCount) return t('simulationHistoryNothing')
+  const parts = [t('simulationHistoryAttempts', { count: item.attemptsCount })]
+  if (item.bestCorrect !== null) parts.push(t('simulationHistoryBest', { correct: item.bestCorrect, total: item.questionCount }))
+  if (item.lastCorrect !== null) parts.push(t('simulationHistoryLast', { correct: item.lastCorrect, total: item.questionCount }))
+  if (item.lastAttemptAt) parts.push(formatDate(item.lastAttemptAt))
+  return parts.join(' · ')
+}
+
+const confirmDelete = async (id: string) => {
+  if (typeof window !== 'undefined' && !window.confirm(t('simulationDeleteConfirm'))) return
+  await removeSimulation(id)
+}
 </script>
 
 <template>
@@ -96,7 +160,7 @@ const result = computed(() => score())
 
         <div class="row">
           <button class="button" type="button" :disabled="!canGenerate" @click="run">{{ loading ? t('simulationGenerating') : t('simulationGenerate') }}</button>
-          <button v-if="simulation" class="link" type="button" @click="reset">{{ t('simulationClear') }}</button>
+          <button v-if="simulation" class="link" type="button" @click="reset">{{ t('simulationNew') }}</button>
         </div>
       </article>
 
@@ -106,7 +170,8 @@ const result = computed(() => score())
           <small v-if="submitted" class="score">{{ t('simulationScore', { correct: result.correct, total: result.total }) }}</small>
         </div>
 
-        <p v-if="loading" class="empty-note">{{ t('simulationGeneratingHint') }}</p>
+        <p v-if="detailLoading" class="empty-note">{{ t('simulationDetailLoading') }}</p>
+        <p v-else-if="loading" class="empty-note">{{ t('simulationGeneratingHint') }}</p>
         <p v-else-if="!simulation" class="empty-note">{{ t('simulationEmpty') }}</p>
 
         <div v-else class="questions">
@@ -138,12 +203,52 @@ const result = computed(() => score())
             <p v-if="submitted && q.explanation" class="explanation"><strong>{{ t('simulationExplanation') }}:</strong> {{ q.explanation }}</p>
           </section>
 
-          <div class="row submit-row" v-if="!submitted">
-            <button class="button" type="button" @click="submit">{{ t('simulationSubmit') }}</button>
+          <div class="row submit-row">
+            <button v-if="!submitted" class="button" type="button" :disabled="submitting" @click="submit">
+              {{ submitting ? t('simulationSubmitting') : t('simulationSubmit') }}
+            </button>
+            <button v-else class="button" type="button" @click="redo">{{ t('simulationRedo') }}</button>
+            <button v-if="simulation.id" class="link" type="button" @click="reset">{{ t('simulationNew') }}</button>
+          </div>
+
+          <div v-if="simulation.attempts.length" class="attempts">
+            <h3 class="subhead">{{ t('simulationAttemptHistory') }}</h3>
+            <div v-for="item in simulation.attempts" :key="item.id" class="attempt-row">
+              <strong>{{ t('simulationScore', { correct: item.correct, total: item.total }) }}</strong>
+              <small class="muted">{{ formatDate(item.submittedAt) }}</small>
+            </div>
           </div>
         </div>
       </article>
     </div>
+
+    <article class="card history-card">
+      <div class="card-title">
+        <h2>{{ t('simulationHistoryTitle') }}</h2>
+        <button class="link" type="button" :disabled="historyLoading" @click="loadHistory()">{{ t('simulationHistoryRefresh') }}</button>
+      </div>
+      <p class="muted">{{ t('simulationHistoryHint') }}</p>
+
+      <p v-if="historyError" class="sync-error">{{ historyError }} <button @click="loadHistory()">{{ t('retry') }}</button></p>
+      <p v-if="historyLoading" class="empty-note">{{ t('simulationHistoryLoading') }}</p>
+      <p v-else-if="!history.length" class="empty-note">{{ t('simulationHistoryEmpty') }}</p>
+
+      <div v-else class="history-list">
+        <div v-for="item in history" :key="item.id" class="history-row">
+          <div class="history-info">
+            <strong>{{ item.title || t('simulationResultTitle') }}</strong>
+            <small class="muted">{{ summaryMeta(item) }}</small>
+            <small class="muted">{{ summaryStats(item) }}</small>
+          </div>
+          <div class="history-actions">
+            <button class="button" type="button" :disabled="detailLoading" @click="openSimulation(item.id)">{{ t('simulationHistoryOpen') }}</button>
+            <button class="link danger" type="button" :disabled="deletingId === item.id" @click="confirmDelete(item.id)">
+              {{ deletingId === item.id ? t('simulationDeleting') : t('simulationHistoryDelete') }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
   </section>
 </template>
 
@@ -170,5 +275,19 @@ const result = computed(() => score())
 .explanation{margin:10px 0 0;font-size:13px;color:var(--color-muted);line-height:1.5}
 .score{font-weight:700;color:var(--color-primary)}
 .submit-row{margin-top:4px}
-@media (max-width: 900px){.sim-layout{grid-template-columns:1fr}.options{grid-template-columns:1fr}}
+.attempts{margin-top:8px;padding-top:12px;border-top:1px solid var(--color-border)}
+.attempt-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:6px 0}
+.history-card{margin-top:20px}
+.history-list{display:grid;gap:10px;margin-top:12px}
+.history-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-bg)}
+.history-info{display:flex;flex-direction:column;gap:3px;min-width:0}
+.history-info strong{overflow-wrap:anywhere}
+.history-actions{display:flex;align-items:center;gap:10px;flex:none}
+.danger{color:#d97777}
+@media (max-width: 900px){
+  .sim-layout{grid-template-columns:1fr}
+  .options{grid-template-columns:1fr}
+  .history-row{flex-direction:column;align-items:flex-start}
+  .history-actions{flex-wrap:wrap}
+}
 </style>
