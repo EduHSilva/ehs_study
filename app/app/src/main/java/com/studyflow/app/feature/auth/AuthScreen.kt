@@ -61,6 +61,7 @@ import com.studyflow.app.core.ui.components.ContentCard
 import com.studyflow.app.core.ui.components.ErrorBanner
 import com.studyflow.app.core.ui.components.SettingsActions
 import com.studyflow.app.core.ui.theme.StudyFlowTheme
+import com.studyflow.app.domain.auth.Cpf
 import com.studyflow.app.ui.LocalContainer
 import com.studyflow.app.ui.appViewModel
 import kotlinx.coroutines.launch
@@ -78,6 +79,7 @@ fun AuthScreen() {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
+    var cpf by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
 
     val focusManager = LocalFocusManager.current
@@ -88,12 +90,13 @@ fun AuthScreen() {
     val submit = {
         focusManager.clearFocus()
         if (mode == AuthMode.LOGIN) vm.login(email, password)
-        else vm.register(email, username, password)
+        else vm.register(email, username, password, cpf)
     }
 
     val switchMode = { next: AuthMode ->
         mode = next
         showPassword = false
+        vm.clearRegisterGoogleToken()
         vm.clearError()
     }
 
@@ -212,6 +215,21 @@ fun AuthScreen() {
                     )
 
                     Spacer(Modifier.height(14.dp))
+                    if (mode == AuthMode.REGISTER) {
+                        OutlinedTextField(
+                            value = cpf,
+                            onValueChange = { cpf = Cpf.format(it) },
+                            label = { Text(s["cpfLabel"]) },
+                            placeholder = { Text(s["cpfPlaceholder"]) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Number,
+                                imeAction = ImeAction.Next,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(14.dp))
+                    }
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
@@ -244,10 +262,80 @@ fun AuthScreen() {
                         }
                     }
 
+                    if (mode == AuthMode.REGISTER && container.googleLoginEnabled && activity != null) {
+                        Spacer(Modifier.height(16.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HorizontalDivider(modifier = Modifier.weight(1f))
+                            Text(
+                                s["or"],
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = StudyFlowTheme.colors.subtle,
+                            )
+                            HorizontalDivider(modifier = Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            s["registerGoogleLinkLabel"],
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        if (state.registerGoogleLinked) {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = StudyFlowTheme.colors.success,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = s["registerGoogleLinked"],
+                                    color = StudyFlowTheme.colors.success,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            TextButton(
+                                onClick = { vm.clearRegisterGoogleToken() },
+                                modifier = Modifier.align(Alignment.End),
+                            ) {
+                                Text(s["registerGoogleRemove"], style = MaterialTheme.typography.labelMedium)
+                            }
+                        } else {
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        val token = runCatching {
+                                            GoogleSignIn.requestIdToken(activity, container.googleWebClientId)
+                                        }.getOrNull()
+                                        if (token != null) vm.setRegisterGoogleToken(token) else vm.reportRegisterGoogleFailure()
+                                    }
+                                },
+                                enabled = !state.registerPending,
+                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(8.dp),
+                            ) {
+                                Text("G", fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(8.dp))
+                                Text(s["googleLinkAction"])
+                            }
+                        }
+                    }
+
                     val errorKey = if (mode == AuthMode.LOGIN) state.errorKey else state.registerErrorKey
-                    if (errorKey != null) {
+                    val errorMessage = if (mode == AuthMode.LOGIN) state.errorMessage else state.registerErrorMessage
+                    if (errorKey != null || errorMessage != null) {
                         Spacer(Modifier.height(14.dp))
-                        ErrorBanner(message = s[errorKey])
+                        ErrorBanner(message = errorMessage ?: s[errorKey ?: ""])
                     }
 
                     val noticeKey = if (mode == AuthMode.LOGIN) state.noticeKey else null

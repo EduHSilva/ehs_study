@@ -1,13 +1,15 @@
 import { computed, ref } from 'vue'
 import { useI18n } from '../../composables/useI18n'
 import {
+  ApiError,
   AUTH_STORAGE_KEY,
   notifyUnauthorized,
   UNAUTHORIZED_EVENT
 } from '../../composables/httpClient'
 import { resetSessionCache } from '../../composables/useSessionCache'
 import { navigate } from '../../composables/useNavigation'
-import { AppAccessEmailSentError, login as loginRequest, loginWithGoogle as googleLoginRequest, me as meRequest, register as registerRequest, updateUserName } from './auth.api'
+import { AppAccessEmailSentError, linkGoogle as linkGoogleRequest, login as loginRequest, loginWithGoogle as googleLoginRequest, me as meRequest, register as registerRequest, unlinkGoogle as unlinkGoogleRequest, updateUserName } from './auth.api'
+import { isValidCpf, normalizeCpf } from './cpf'
 import type { AuthSession, Credentials, RegisterInput } from './types'
 
 function readStoredSession(): AuthSession | null {
@@ -103,6 +105,12 @@ async function loginWithGoogle(idToken: string): Promise<boolean> {
       emailSent.value = e.message
       return false
     }
+    if (e instanceof ApiError && e.status === 401) {
+      // Login com Google sem vínculo: o backend não cria conta e orienta a entrar por
+      // e-mail/senha para vincular no perfil. Mostra a orientação, não "sessão expirada".
+      error.value = e.message || useI18n().t('googleLoginUnlinked')
+      return false
+    }
     error.value = useI18n().t('googleLoginFailed')
     return false
   } finally {
@@ -132,10 +140,22 @@ async function initAuth(): Promise<void> {
   }
 }
 
+async function refreshCurrentUser(): Promise<void> {
+  const current = session.value
+  if (!current) return
+  const fresh = await meRequest()
+  session.value = {
+    token: fresh.token || current.token,
+    user: { ...fresh.user, id: fresh.user.id || current.user.id }
+  }
+  persistSession(session.value)
+}
+
 async function register(input: Omit<RegisterInput, 'role'>): Promise<boolean> {
   const { t } = useI18n()
   const email = input.email.trim()
   const username = input.username.trim()
+  const cpf = normalizeCpf(input.cpf)
   if (!EMAIL_PATTERN.test(email)) {
     registerError.value = t('invalidEmail')
     return false
@@ -148,15 +168,27 @@ async function register(input: Omit<RegisterInput, 'role'>): Promise<boolean> {
     registerError.value = t('passwordTooShort')
     return false
   }
+  if (!isValidCpf(cpf)) {
+    registerError.value = t('invalidCpf')
+    return false
+  }
   registerPending.value = true
   registerError.value = null
   registerSuccess.value = false
   try {
-    await registerRequest({ email, username, password: input.password, role: 'STUDY' })
+    const tokenGmail = input.tokenGmail?.trim()
+    await registerRequest({
+      email,
+      username,
+      password: input.password,
+      cpf,
+      role: 'STUDY',
+      ...(tokenGmail ? { tokenGmail } : {})
+    })
     registerSuccess.value = true
     return true
-  } catch {
-    registerError.value = t('registerFailed')
+  } catch (e) {
+    registerError.value = e instanceof ApiError && e.message ? e.message : t('registerFailed')
     return false
   } finally {
     registerPending.value = false
@@ -212,6 +244,56 @@ async function updateProfile(username: string): Promise<boolean> {
 
 export function useProfileUpdate() {
   return { pending: profilePending, error: profileError, saved: profileSaved, updateProfile }
+}
+
+const googleAccountPending = ref(false)
+const googleAccountError = ref<string | null>(null)
+const googleAccountNotice = ref<string | null>(null)
+
+async function linkGoogleAccount(idToken: string): Promise<boolean> {
+  const { t } = useI18n()
+  googleAccountPending.value = true
+  googleAccountError.value = null
+  googleAccountNotice.value = null
+  try {
+    const message = await linkGoogleRequest(idToken)
+    await refreshCurrentUser()
+    googleAccountNotice.value = message || t('googleLinkSuccess')
+    return true
+  } catch (e) {
+    googleAccountError.value = e instanceof ApiError && e.message ? e.message : t('googleLinkFailed')
+    return false
+  } finally {
+    googleAccountPending.value = false
+  }
+}
+
+async function unlinkGoogleAccount(): Promise<boolean> {
+  const { t } = useI18n()
+  googleAccountPending.value = true
+  googleAccountError.value = null
+  googleAccountNotice.value = null
+  try {
+    const message = await unlinkGoogleRequest()
+    await refreshCurrentUser()
+    googleAccountNotice.value = message || t('googleUnlinkSuccess')
+    return true
+  } catch (e) {
+    googleAccountError.value = e instanceof ApiError && e.message ? e.message : t('googleUnlinkFailed')
+    return false
+  } finally {
+    googleAccountPending.value = false
+  }
+}
+
+export function useGoogleAccount() {
+  return {
+    pending: googleAccountPending,
+    error: googleAccountError,
+    notice: googleAccountNotice,
+    linkGoogle: linkGoogleAccount,
+    unlinkGoogle: unlinkGoogleAccount
+  }
 }
 
 const FALLBACK_AVATAR = `${import.meta.env.BASE_URL}assets/avatar.png`

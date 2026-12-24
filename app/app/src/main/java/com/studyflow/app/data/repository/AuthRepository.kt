@@ -8,10 +8,12 @@ import com.studyflow.app.core.session.AuthSession
 import com.studyflow.app.core.session.AuthUser
 import com.studyflow.app.core.session.SessionManager
 import com.studyflow.app.data.remote.AuthApi
+import com.studyflow.app.data.remote.LinkGoogleRequest
 import com.studyflow.app.data.remote.LoginRequest
 import com.studyflow.app.data.remote.LoginDto
 import com.studyflow.app.data.remote.RegisterRequest
 import com.studyflow.app.data.remote.UpdateUserRequest
+import com.studyflow.app.domain.auth.Cpf
 import kotlinx.coroutines.CancellationException
 
 private const val APP_SCOPE = "STUDY"
@@ -33,15 +35,47 @@ class AuthRepository(
     suspend fun loginWithGoogle(idToken: String): AuthSession =
         sessionFrom(api.login(LoginRequest(tokenGmail = idToken, app = APP_SCOPE)))
 
-    suspend fun register(email: String, username: String, password: String) {
+    suspend fun register(
+        email: String,
+        username: String,
+        password: String,
+        cpf: String,
+        tokenGmail: String? = null,
+    ) {
+        // 202 genérico (inclusive quando o e-mail já existe): não exigir `data`.
         api.register(
             RegisterRequest(
                 email = email.trim(),
                 username = username.trim(),
                 password = password,
+                cpf = Cpf.digits(cpf),
                 role = "STUDY",
+                tokenGmail = tokenGmail?.takeIf { it.isNotBlank() },
             ),
-        ).unwrap()
+        )
+    }
+
+    suspend fun linkGoogle(idToken: String): String {
+        val response = api.linkGoogle(LinkGoogleRequest(idToken))
+        refreshSession()
+        return response.message?.takeIf { it.isNotBlank() } ?: "Conta Google vinculada com sucesso"
+    }
+
+    suspend fun unlinkGoogle(): String {
+        val response = api.unlinkGoogle()
+        refreshSession()
+        return response.message?.takeIf { it.isNotBlank() } ?: "Conta Google desvinculada com sucesso"
+    }
+
+    private suspend fun refreshSession() {
+        val current = sessionManager.session.value ?: return
+        val fresh = api.me().unwrap()
+        sessionManager.save(
+            AuthSession(
+                token = fresh.token?.takeIf { it.isNotBlank() } ?: current.token,
+                user = toUser(fresh).copy(id = fresh.id.ifBlank { current.user.id }),
+            ),
+        )
     }
 
     /**
@@ -98,5 +132,8 @@ class AuthRepository(
         email = dto.email,
         course = dto.course,
         avatarUrl = dto.avatarUrl,
+        cpf = dto.cpf,
+        googleLinked = dto.googleLinked == true,
+        googleEmail = dto.googleEmail,
     )
 }

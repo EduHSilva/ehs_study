@@ -13,6 +13,25 @@
 
 - Login com `app: STUDY` (role `STUDY`). Recursos adicionais já vinculados ao usuário
   usam o mesmo escopo.
+- Cadastro exige **CPF válido** (11 dígitos, máscara `000.000.000-00` no web e no app) e
+  único. O backend valida os dígitos e a unicidade: CPF inválido responde **400** e CPF já
+  cadastrado responde **409** (`CPF já cadastrado`); os clientes normalizam para 11
+  dígitos e exibem a `message` do backend. O cadastro responde **202** genérico (inclusive
+  para e-mail já existente), sem `data`; os clientes não exigem `data` na resposta. No
+  cadastro é opcional vincular uma conta Google enviando `tokenGmail` (ID token); conflitos
+  respondem 400 (token inválido) ou 409 (conta Google já vinculada a outro usuário).
+- Login, `/users/auth/me` e resposta de senha trazem `cpf`, `googleLinked` e `googleEmail`.
+- Login com Google (ID token no lugar de e-mail/senha) **não cria conta**: sem vínculo
+  responde **401** com `Conta Google não vinculada. Entre com e-mail e senha e vincule o
+  Google no seu perfil.` Os clientes mostram essa orientação e **não** tratam esse 401 como
+  sessão expirada (o `401` de login/cadastro não expira a sessão).
+- Perfil/conta Google (web e app): exibe CPF (somente leitura), estado do vínculo
+  (`googleEmail` quando houver) e permite vincular (`POST /users/auth/google/link`, body
+  `{ "tokenGmail": "<ID token>" }`) e desvincular com confirmação
+  (`DELETE /users/auth/google/unlink`). Após vincular/desvincular, o estado do usuário é
+  atualizado a partir de `/users/auth/me`. Conflitos de vínculo respondem 409; o
+  desvínculo sem senha definida responde 409 com `Defina uma senha antes de desvincular o
+  Google: a conta ficaria sem método de acesso` — os clientes exibem a mensagem do backend.
 
 ## Tarefas
 

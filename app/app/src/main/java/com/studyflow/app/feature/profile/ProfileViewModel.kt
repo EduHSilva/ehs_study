@@ -2,6 +2,7 @@ package com.studyflow.app.feature.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.studyflow.app.core.network.ApiException
 import com.studyflow.app.data.repository.AuthRepository
 import com.studyflow.app.domain.auth.AuthValidation
 import kotlinx.coroutines.CancellationException
@@ -15,6 +16,11 @@ data class ProfileUiState(
     val pending: Boolean = false,
     val errorKey: String? = null,
     val saved: Boolean = false,
+    val googlePending: Boolean = false,
+    val googleErrorKey: String? = null,
+    val googleErrorMessage: String? = null,
+    val googleSuccessKey: String? = null,
+    val googleSuccessMessage: String? = null,
 )
 
 class ProfileViewModel(
@@ -45,6 +51,85 @@ class ProfileViewModel(
             } finally {
                 _state.update { it.copy(pending = false) }
             }
+        }
+    }
+
+    fun linkGoogle(idToken: String) {
+        if (_state.value.googlePending) return
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    googlePending = true,
+                    googleErrorKey = null,
+                    googleErrorMessage = null,
+                    googleSuccessKey = null,
+                    googleSuccessMessage = null,
+                )
+            }
+            try {
+                val message = authRepository.linkGoogle(idToken)
+                _state.update {
+                    it.copy(googleSuccessKey = "googleLinkSuccess", googleSuccessMessage = message)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                _state.update {
+                    it.copy(
+                        googleErrorKey = "googleLinkFailed",
+                        googleErrorMessage = e.message.takeIf { msg -> msg.isNotBlank() },
+                    )
+                }
+            } catch (_: Exception) {
+                _state.update { it.copy(googleErrorKey = "googleLinkFailed") }
+            } finally {
+                _state.update { it.copy(googlePending = false) }
+            }
+        }
+    }
+
+    fun unlinkGoogle() {
+        if (_state.value.googlePending) return
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    googlePending = true,
+                    googleErrorKey = null,
+                    googleErrorMessage = null,
+                    googleSuccessKey = null,
+                    googleSuccessMessage = null,
+                )
+            }
+            try {
+                val message = authRepository.unlinkGoogle()
+                _state.update {
+                    it.copy(googleSuccessKey = "googleUnlinkSuccess", googleSuccessMessage = message)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                _state.update {
+                    it.copy(
+                        googleErrorKey = "googleUnlinkFailed",
+                        googleErrorMessage = e.message.takeIf { msg -> msg.isNotBlank() },
+                    )
+                }
+            } catch (_: Exception) {
+                _state.update { it.copy(googleErrorKey = "googleUnlinkFailed") }
+            } finally {
+                _state.update { it.copy(googlePending = false) }
+            }
+        }
+    }
+
+    fun reportGoogleLinkFailure() {
+        _state.update {
+            it.copy(
+                googleErrorKey = "googleLinkFailed",
+                googleErrorMessage = null,
+                googleSuccessKey = null,
+                googleSuccessMessage = null,
+            )
         }
     }
 

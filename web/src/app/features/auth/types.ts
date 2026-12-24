@@ -6,6 +6,9 @@ export interface AuthUser {
   email: string
   course?: string
   avatarUrl?: string
+  cpf?: string
+  googleLinked?: boolean
+  googleEmail?: string | null
 }
 
 export interface AuthSession { token: string; user: AuthUser }
@@ -14,7 +17,10 @@ export interface RegisterInput {
   email: string
   username: string
   password: string
+  cpf: string
   role: string
+  /** ID token do Google para já vincular a conta no cadastro (write-only). */
+  tokenGmail?: string
 }
 
 export interface LoginPayload {
@@ -25,6 +31,9 @@ export interface LoginPayload {
   token: string | null
   course?: string | null
   avatarUrl?: string | null
+  cpf?: string | null
+  googleLinked?: boolean | null
+  googleEmail?: string | null
 }
 
 export interface RegisterPayload {

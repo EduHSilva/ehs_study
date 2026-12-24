@@ -93,6 +93,7 @@ export function useGoogleIdentity(container: Ref<HTMLElement | null>, onCredenti
 
   let renderedTheme = ''
   let renderedWidth = 0
+  let renderedEl: HTMLElement | null = null
 
   const render = async (el: HTMLElement) => {
     if (!enabled) return
@@ -101,12 +102,15 @@ export function useGoogleIdentity(container: Ref<HTMLElement | null>, onCredenti
       // A tela pode ter desmontado enquanto o script carregava.
       if (container.value !== el) return
       // O GSI nao aceita largura percentual e o tema e fixado no desenho do botao,
-      // entao cada mudanca de largura ou de tema exige um novo render.
+      // entao cada mudanca de largura ou de tema exige um novo render. Trocar de
+      // formulario (login <-> cadastro) recria o elemento: precisa redesenhar e
+      // reinicializar o callback, mesmo com o mesmo tema e largura.
       const mode = theme.value === 'dark' ? 'filled_black' : 'outline'
       const width = Math.max(200, Math.min(400, Math.floor(el.getBoundingClientRect().width) || 300))
-      if (mode === renderedTheme && width === renderedWidth) return
+      if (renderedEl === el && mode === renderedTheme && width === renderedWidth) return
       renderedTheme = mode
       renderedWidth = width
+      renderedEl = el
       google.accounts.id.initialize({
         client_id: clientId,
         callback: (response) => {

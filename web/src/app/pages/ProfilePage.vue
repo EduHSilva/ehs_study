@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import LanguageToggle from '../components/LanguageToggle.vue'
+import { useGoogleIdentity } from '../composables/useGoogleIdentity'
 import { useI18n } from '../composables/useI18n'
 import type { AppPage } from '../composables/useNavigation'
+import { formatCpf } from '../features/auth/cpf'
 import { useAuth } from '../features/auth/useAuth'
-import { useProfileUpdate } from '../features/auth/useAuth'
+import { useGoogleAccount, useProfileUpdate } from '../features/auth/useAuth'
 
 defineEmits<{ navigate: [page: AppPage] }>()
 
@@ -16,6 +18,23 @@ const firstNameInitial = user.value?.name.charAt(0).toUpperCase() ?? '?'
 const name = ref(user.value?.name ?? '')
 const { pending, error, saved, updateProfile } = useProfileUpdate()
 const submit = () => { void updateProfile(name.value) }
+
+const cpf = computed(() => (user.value?.cpf ? formatCpf(user.value.cpf) : '—'))
+const googleStatus = computed(() => {
+  if (!user.value?.googleLinked) return t('googleAccountNotLinked')
+  if (user.value.googleEmail) return t('googleAccountLinkedEmail', { email: user.value.googleEmail })
+  return t('googleAccountLinked')
+})
+
+const { pending: googlePending, error: googleError, notice: googleNotice, linkGoogle, unlinkGoogle } = useGoogleAccount()
+const googleButton = ref<HTMLElement | null>(null)
+const { enabled: googleEnabled, failed: googleFailed } = useGoogleIdentity(googleButton, (idToken) => {
+  void linkGoogle(idToken)
+})
+const confirmUnlink = () => {
+  if (typeof window !== 'undefined' && !window.confirm(t('googleUnlinkConfirm'))) return
+  void unlinkGoogle()
+}
 </script>
 
 <template>
@@ -41,6 +60,10 @@ const submit = () => { void updateProfile(name.value) }
             <input type="email" :value="user?.email" disabled />
           </label>
           <label class="field">
+            <span>{{ t('cpfLabel') }}</span>
+            <input type="text" :value="cpf" disabled />
+          </label>
+          <label class="field">
             <span>{{ t('profileIdLabel') }}</span>
             <input type="text" :value="user?.id" disabled />
           </label>
@@ -48,6 +71,26 @@ const submit = () => { void updateProfile(name.value) }
           <p v-if="saved" class="form-success">{{ t('profileSaveSuccess') }}</p>
           <button class="button" type="submit" :disabled="pending">{{ pending ? t('profileSaving') : t('profileSave') }}</button>
         </form>
+        <article class="card profile-google">
+          <h2>{{ t('googleAccountTitle') }}</h2>
+          <p class="google-status" :class="{ linked: user?.googleLinked }">{{ googleStatus }}</p>
+          <p v-if="googleError" class="form-error">{{ googleError }}</p>
+          <p v-if="googleNotice" class="form-success">{{ googleNotice }}</p>
+          <template v-if="!user?.googleLinked">
+            <p class="google-hint">{{ t('googleLinkHint') }}</p>
+            <template v-if="googleEnabled">
+              <p class="google-action-title">{{ t('googleLinkAction') }}</p>
+              <div ref="googleButton" class="google-slot" />
+              <p v-if="googleFailed" class="form-hint">{{ t('googleUnavailable') }}</p>
+            </template>
+            <p v-else class="form-hint">{{ t('googleLinkUnavailable') }}</p>
+          </template>
+          <template v-else>
+            <button class="button secondary" type="button" :disabled="googlePending" @click="confirmUnlink">
+              {{ googlePending ? t('googleUnlinking') : t('googleUnlinkAction') }}
+            </button>
+          </template>
+        </article>
       </div>
   </section>
 </template>
@@ -63,5 +106,13 @@ const submit = () => { void updateProfile(name.value) }
 .profile-form{display:grid;gap:14px;padding:24px}
 .profile-form .button{width:100%;height:42px;font-weight:600}
 .form-success{margin:0;padding:10px 12px;border-radius:8px;background:var(--color-success-soft);color:var(--color-success);font-size:13px}
+.profile-google{display:grid;gap:12px;padding:24px}
+.profile-google h2{font-size:17px;font-weight:600}
+.google-status{margin:0;font-size:13px;color:var(--color-muted)}
+.google-status.linked{color:var(--color-success);font-weight:600}
+.google-hint,.google-action-title,.form-hint{margin:0;font-size:12px;color:var(--color-subtle)}
+.google-action-title{font-weight:600;color:var(--color-muted)}
+.google-slot{display:grid;place-items:center;min-height:44px}
+.profile-google .button{width:100%;height:42px;font-weight:600}
 .field input:disabled{background:var(--color-bg);color:var(--color-muted)}
 </style>
