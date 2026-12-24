@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import LanguageToggle from '../components/LanguageToggle.vue'
+import CreditsPanel from '../components/CreditsPanel.vue'
 import { useI18n } from '../composables/useI18n'
 import type { AppPage } from '../composables/useNavigation'
 import { useNotes } from '../features/notes/useNotes'
@@ -120,6 +121,8 @@ const confirmDelete = async (id: string) => {
       </div>
       <div class="header-actions"><LanguageToggle /><ThemeToggle /></div>
     </header>
+
+    <CreditsPanel />
 
     <p v-if="notesError" class="sync-error">{{ notesError }} <button @click="loadNotes()">{{ t('retry') }}</button></p>
     <p v-if="error" class="sync-error">{{ error }}</p>

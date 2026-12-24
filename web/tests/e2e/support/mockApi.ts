@@ -91,6 +91,23 @@ export interface MockSimulation {
   attempts: MockSimulationAttempt[]
 }
 
+export interface MockCreditsFeature {
+  used: number
+  limit: number
+}
+
+export interface MockCredits {
+  month: string
+  timeZone: string
+  admin: boolean
+  features: {
+    abntReview: MockCreditsFeature
+    simulation: MockCreditsFeature
+  }
+  creditsBalance: number
+  creditPriceCents: number
+}
+
 export interface MockRequest {
   method: string
   path: string
@@ -107,6 +124,12 @@ export interface MockState {
   flashcardDecks?: MockFlashcardDeck[]
   flashcards?: MockFlashcard[]
   simulations?: MockSimulation[]
+  credits?: MockCredits
+  creditsFailure?: { status: number; message: string }
+  creditsPurchaseFailure?: { status: number; message: string }
+  creditsPurchaseUrl?: string
+  simulationLimitExceeded?: boolean
+  abntLimitExceeded?: boolean
   requests?: MockRequest[]
   registerFailure?: { status: number; message: string }
   googleLinkFailure?: { status: number; message: string }
@@ -142,6 +165,22 @@ const DEFAULT_DASHBOARD: DashboardPayload = {
   notes: []
 }
 
+function defaultCredits(): MockCredits {
+  const now = new Date()
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  return {
+    month,
+    timeZone: 'America/Sao_Paulo',
+    admin: false,
+    features: {
+      abntReview: { used: 0, limit: 1 },
+      simulation: { used: 0, limit: 1 }
+    },
+    creditsBalance: 0,
+    creditPriceCents: 500
+  }
+}
+
 function envelope(data: unknown, message = 'ok') {
   return { message, data, links: null }
 }
@@ -157,6 +196,36 @@ async function fulfill(route: Route, data: unknown, status = 200, message = 'ok'
 
 async function fulfillError(route: Route, status: number, message: string) {
   await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(envelope(null, message)) })
+}
+
+async function fulfillPlanLimit(
+  route: Route,
+  feature: 'abntReview' | 'simulation',
+  limit: number,
+  current: number | null,
+  message: string
+) {
+  await route.fulfill({
+    status: 402,
+    contentType: 'application/json',
+    body: JSON.stringify({ code: 'PLAN_LIMIT_EXCEEDED', feature, limit, current, message })
+  })
+}
+
+function mockReviewReport(documentTitle: string) {
+  return {
+    documentTitle,
+    fileName: 'trabalho.pdf',
+    wordCount: 120,
+    characterCount: 720,
+    excerpt: 'Trecho de exemplo do documento analisado.',
+    abntChecks: [
+      { label: 'Fonte Arial 12', passed: true, hint: null },
+      { label: 'Margens ABNT', passed: false, hint: 'Ajuste as margens para 3 cm.' }
+    ],
+    references: [],
+    suggestions: ['Ajustar margens conforme a ABNT.']
+  }
 }
 
 export async function signIn(page: Page) {
@@ -325,7 +394,69 @@ export async function mockApi(page: Page, state: MockState) {
       return fulfill(route, state.dashboard ?? DEFAULT_DASHBOARD)
     }
 
+    if (path === '/study/credits' && method === 'GET') {
+      if (state.creditsFailure) {
+        return fulfillError(route, state.creditsFailure.status, state.creditsFailure.message)
+      }
+      state.credits ??= defaultCredits()
+      return fulfill(route, state.credits)
+    }
+
+    if (path === '/study/credits/purchase' && method === 'POST') {
+      if (state.creditsPurchaseFailure) {
+        return fulfillError(route, state.creditsPurchaseFailure.status, state.creditsPurchaseFailure.message)
+      }
+      return fulfill(route, {
+        paymentId: 'payment-1',
+        url: state.creditsPurchaseUrl ?? 'https://checkout.stripe.test/session/credits',
+        amountCents: state.credits?.creditPriceCents ?? 500,
+        currency: 'BRL',
+        status: 'PENDING'
+      })
+    }
+
+    if ((path === '/study/review/analyze' || path === '/study/review/analyze-url') && method === 'POST') {
+      const credits = (state.credits ??= defaultCredits())
+      const feature = credits.features.abntReview
+      if (state.abntLimitExceeded || (!credits.admin && feature.used >= feature.limit && credits.creditsBalance <= 0)) {
+        return fulfillPlanLimit(
+          route,
+          'abntReview',
+          feature.limit,
+          state.abntLimitExceeded ? feature.limit : feature.used,
+          'Você já usou sua revisão ABNT gratuita do mês. Compre um crédito avulso para analisar outro documento.'
+        )
+      }
+      if (!credits.admin) {
+        if (feature.used < feature.limit) feature.used += 1
+        else credits.creditsBalance = Math.max(0, credits.creditsBalance - 1)
+      }
+      let title = 'Documento analisado'
+      if (path === '/study/review/analyze-url') {
+        try {
+          const body = request.postDataJSON() as { url?: string } | null
+          if (body?.url) title = body.url
+        } catch { /* corpo inválido: mantém título padrão */ }
+      }
+      return fulfill(route, mockReviewReport(title))
+    }
+
     if (path === '/study/simulations/generate' && method === 'POST') {
+      const credits = (state.credits ??= defaultCredits())
+      const usage = credits.features.simulation
+      if (state.simulationLimitExceeded || (!credits.admin && usage.used >= usage.limit && credits.creditsBalance <= 0)) {
+        return fulfillPlanLimit(
+          route,
+          'simulation',
+          usage.limit,
+          state.simulationLimitExceeded ? usage.limit : usage.used,
+          'Você já usou seu simulado gratuito do mês. Compre um crédito avulso para gerar outro simulado.'
+        )
+      }
+      if (!credits.admin) {
+        if (usage.used < usage.limit) usage.used += 1
+        else credits.creditsBalance = Math.max(0, credits.creditsBalance - 1)
+      }
       const body = request.postDataJSON() as { questionCount?: number; difficulty?: string }
       const count = Math.max(1, Math.min(20, Number(body.questionCount ?? 5)))
       const difficulty = body.difficulty === 'easy' || body.difficulty === 'hard' ? body.difficulty : 'medium'

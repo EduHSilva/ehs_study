@@ -160,3 +160,8 @@ interface ReviewApi {
     @GET("study/review/report")
     suspend fun report(): Envelope<ReviewReportDto>
 }
+
+interface CreditsApi {
+    @GET("study/credits")
+    suspend fun get(): Envelope<CreditsStatusDto>
+}

@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import LanguageToggle from '../components/LanguageToggle.vue'
+import CreditsPanel from '../components/CreditsPanel.vue'
 import { useGoogleIdentity } from '../composables/useGoogleIdentity'
 import { useI18n } from '../composables/useI18n'
 import type { AppPage } from '../composables/useNavigation'
@@ -44,6 +45,7 @@ const confirmUnlink = () => {
         <div class="header-actions"><LanguageToggle /><ThemeToggle /></div>
       </header>
       <div class="profile-layout">
+        <CreditsPanel variant="card" />
         <article class="card profile-card">
           <div class="profile-hero">
             <span class="avatar-lg">{{ firstNameInitial }}</span>

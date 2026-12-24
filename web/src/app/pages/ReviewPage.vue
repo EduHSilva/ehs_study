@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import ThemeToggle from '../components/ThemeToggle.vue'
 import LanguageToggle from '../components/LanguageToggle.vue'
+import CreditsPanel from '../components/CreditsPanel.vue'
 import { useI18n } from '../composables/useI18n'
 import type { AppPage } from '../composables/useNavigation'
 import { useReview } from '../features/review/useReview'
@@ -87,6 +88,8 @@ const startOver = () => {
       </div>
       <div class="header-actions"><LanguageToggle /><ThemeToggle /></div>
     </header>
+
+    <CreditsPanel />
 
     <p v-if="error" class="sync-error">{{ error }}</p>
 

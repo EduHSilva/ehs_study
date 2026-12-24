@@ -163,3 +163,22 @@ data class FlashcardDeck(
     val description: String?,
     val dueCount: Long,
 )
+
+data class CreditsFeatureUsage(
+    val used: Int,
+    val limit: Int,
+)
+
+data class CreditsFeatures(
+    val abntReview: CreditsFeatureUsage,
+    val simulation: CreditsFeatureUsage,
+)
+
+data class CreditsStatus(
+    val month: String,
+    val timeZone: String,
+    val admin: Boolean,
+    val features: CreditsFeatures,
+    val creditsBalance: Int,
+    val creditPriceCents: Int,
+)

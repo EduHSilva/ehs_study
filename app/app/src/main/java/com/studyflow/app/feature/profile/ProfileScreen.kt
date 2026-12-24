@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -41,16 +40,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studyflow.app.core.i18n.LocalStrings
+import com.studyflow.app.core.links.creditsUrl
 import com.studyflow.app.core.links.openExternal
 import com.studyflow.app.core.links.privacyPolicyUrl
 import com.studyflow.app.core.ui.components.ContentCard
 import com.studyflow.app.core.ui.components.ErrorBanner
 import com.studyflow.app.core.ui.components.FieldLabel
 import com.studyflow.app.core.ui.components.InitialAvatar
+import com.studyflow.app.core.ui.components.RefreshableLazyColumn
 import com.studyflow.app.core.ui.components.Subtitle
 import com.studyflow.app.core.ui.theme.StudyFlowTheme
 import com.studyflow.app.domain.auth.Cpf
 import com.studyflow.app.feature.auth.GoogleSignIn
+import com.studyflow.app.feature.credits.CreditsCard
+import com.studyflow.app.feature.credits.CreditsViewModel
 import com.studyflow.app.ui.LocalContainer
 import com.studyflow.app.ui.appViewModel
 import kotlinx.coroutines.launch
@@ -59,6 +62,8 @@ import kotlinx.coroutines.launch
 fun ProfileScreen() {
     val vm: ProfileViewModel = appViewModel { ProfileViewModel(it.authRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val creditsVm: CreditsViewModel = appViewModel { CreditsViewModel(it.creditsRepository) }
+    val creditsState by creditsVm.state.collectAsStateWithLifecycle()
     val session by vm.session.collectAsStateWithLifecycle()
     val s = LocalStrings.current
     val context = LocalContext.current
@@ -80,12 +85,23 @@ fun ProfileScreen() {
     val googleError = state.googleErrorMessage ?: state.googleErrorKey?.let { s[it] }
     val googleSuccess = state.googleSuccessMessage ?: state.googleSuccessKey?.let { s[it] }
 
-    LazyColumn(
+    RefreshableLazyColumn(
+        isRefreshing = creditsState.refreshing,
+        onRefresh = { creditsVm.refresh() },
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { Subtitle(s["profileSubtitle"]) }
+
+        item {
+            CreditsCard(
+                state = creditsState,
+                onRetry = { creditsVm.load() },
+                onRefresh = { creditsVm.refresh() },
+                onBuy = { openExternal(context, creditsUrl) },
+            )
+        }
 
         item {
             ContentCard {

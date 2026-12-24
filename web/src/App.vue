@@ -17,6 +17,8 @@ import ProjectsPage from './app/pages/ProjectsPage.vue'
 import ReviewPage from './app/pages/ReviewPage.vue'
 import ProfilePage from './app/pages/ProfilePage.vue'
 import PomodoroWidget from './app/components/PomodoroWidget.vue'
+import PlanLimitModal from './app/components/PlanLimitModal.vue'
+import { useCredits } from './app/features/credits/useCredits'
 import { useDashboard } from './app/features/dashboard/useDashboard'
 import { useNotes } from './app/features/notes/useNotes'
 import { usePomodoro } from './app/features/pomodoro/usePomodoro'
@@ -28,6 +30,8 @@ import { useProjects } from './app/features/projects/useProjects'
 const { isAuthenticated, initAuth } = useAuth()
 const { student } = useStudentProfile()
 void initAuth()
+const credits = useCredits()
+watch(isAuthenticated, authed => { if (authed) void credits.start() }, { immediate: true })
 
 const pageTitles: Record<string, string> = {
   dashboard: 'Dashboard',
@@ -112,5 +116,6 @@ watchEffect(() => {
     <AppSidebar v-bind="student" :active="currentPage" @navigate="requestNavigate" @prefetch="prefetchPage" />
     <component :is="page" :key="currentPage" @navigate="requestNavigate" />
     <PomodoroWidget />
+    <PlanLimitModal />
   </main>
 </template>

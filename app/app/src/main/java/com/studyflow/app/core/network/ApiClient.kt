@@ -2,7 +2,6 @@ package com.studyflow.app.core.network
 
 import com.studyflow.app.BuildConfig
 import com.studyflow.app.core.session.SessionManager
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -13,9 +12,6 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
-
-@Serializable
-private data class ErrorEnvelope(val message: String? = null)
 
 /**
  * Cliente HTTP único. Injeta o Bearer token, manda `X-User-ID` nas chamadas de `/tasks`
@@ -74,20 +70,18 @@ class ApiClient(
         }
     }
 
-    /** Converte respostas não-2xx em [ApiException] com a `message` do DefaultResponse. */
+    /**
+     * Converte respostas não-2xx em [ApiException] (ou [PlanLimitExceededException] no 402 de
+     * limite do plano) com a `message` do backend e o status preservado.
+     */
     private class ErrorInterceptor(private val json: Json) : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
             val response = chain.proceed(chain.request())
             if (response.isSuccessful) return response
             val raw = response.body?.string()
-            val message = raw?.let {
-                runCatching { json.decodeFromString(ErrorEnvelope.serializer(), it).message }.getOrNull()
-            }
+            val code = response.code
             response.close()
-            throw ApiException(
-                message?.takeIf { it.isNotBlank() } ?: "Falha na API (${response.code})",
-                response.code,
-            )
+            throw ApiErrorParser.parse(code, raw, json)
         }
     }
 

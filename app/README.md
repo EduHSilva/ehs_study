@@ -2,7 +2,7 @@
 
 Cliente nativo Android do StudyFlow, em Kotlin + Jetpack Compose (Material 3). Consome a mesma API
 do front web (`../web`), com login real, dashboard, tarefas/calendário, anotações, pomodoro,
-projetos e revisão.
+projetos, revisão (leitura) e créditos/limites do plano no perfil.
 
 ## Requisitos
 
@@ -18,6 +18,7 @@ As duas variáveis abaixo são lidas de `local.properties` (não versionado) ou 
 | --- | --- | --- |
 | `sdk.dir` | `ANDROID_HOME` | — |
 | `studyflow.apiBaseUrl` | `STUDYFLOW_API_BASE_URL` | `http://10.0.2.2/` |
+| `studyflow.siteBaseUrl` | `STUDYFLOW_SITE_BASE_URL` | vazio (deriva de `apiBaseUrl`) |
 | `studyflow.googleWebClientId` | `STUDYFLOW_GOOGLE_WEB_CLIENT_ID` | vazio |
 
 Exemplo de `local.properties`:
@@ -25,6 +26,7 @@ Exemplo de `local.properties`:
 ```properties
 sdk.dir=C\:\\Users\\you\\AppData\\Local\\Android\\Sdk
 studyflow.apiBaseUrl=http://10.0.2.2/
+studyflow.siteBaseUrl=https://study.ehsolutions.com.br
 studyflow.googleWebClientId=1234567890-abc.apps.googleusercontent.com
 ```
 
@@ -37,6 +39,16 @@ Notas:
   servidor precisa aceitar `tokenGmail` em `POST /users/auth/login` (mesmo contrato do web).
 - Sem `studyflow.apiBaseUrl` configurado o app aponta para o emulador e falha se não houver backend
   em `http://10.0.2.2/`.
+- `studyflow.siteBaseUrl` é a raiz do site (ex.: `https://study.ehsolutions.com.br`), usada para
+  abrir páginas no navegador externo — em especial a compra de créditos em
+  `<site>/app/study/#/profile`. Sem ele, os links do site derivam da base da API (mesmo host do
+  nginx).
+- Créditos: o app exibe cota mensal e saldo no **Perfil** (`GET /study/credits`) com
+  pull-to-refresh; a compra do crédito avulso é feita no site (não há compra in-app). Respostas
+  `402 PLAN_LIMIT_EXCEEDED` são convertidas em `PlanLimitExceededException` (com `feature`,
+  `limit`, `current` e `message` do JSON bruto) e abrem um diálogo global com atalho para o site;
+  como o Android ainda não tem as telas de analisar ABNT/gerar simulado, as futuras ações devem
+  chamar `CreditsViewModel.handleActionError` no catch.
 
 ## Build, testes e execução
 
@@ -101,6 +113,9 @@ Testes JVM (não precisam de emulador):
 - `domain/tasks/StudyCalendarTest.kt` — grade semanal/mensal, tarefas únicas/diárias, conclusões.
 - `domain/tasks/TaskFormatTest.kt` — formatação de prazos e períodos.
 - `domain/auth/AuthValidationTest.kt` — e-mail, senha e nome de usuário.
+- `core/network/ApiErrorParserTest.kt` — parsing do 402 `PLAN_LIMIT_EXCEEDED` bruto e envelope.
+- `domain/credits/CreditsFormatTest.kt`, `data/mappers/CreditsMappersTest.kt` e
+  `feature/credits/CreditsViewModelTest.kt` — formatação de preço, mapeamento e estado de créditos.
 
 ```bash
 ./gradlew :app:testDebugUnitTest

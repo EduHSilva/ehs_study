@@ -2,6 +2,7 @@ package com.studyflow.app.data.repository
 
 import com.studyflow.app.core.network.unwrap
 import com.studyflow.app.data.mappers.Mappers
+import com.studyflow.app.data.model.CreditsStatus
 import com.studyflow.app.data.model.DashboardData
 import com.studyflow.app.data.model.Flashcard
 import com.studyflow.app.data.model.FlashcardDeck
@@ -10,6 +11,7 @@ import com.studyflow.app.data.model.Note
 import com.studyflow.app.data.model.NoteFolder
 import com.studyflow.app.data.model.ReviewReport
 import com.studyflow.app.data.remote.CreateFocusRequest
+import com.studyflow.app.data.remote.CreditsApi
 import com.studyflow.app.data.remote.DashboardApi
 import com.studyflow.app.data.remote.FlashcardsApi
 import com.studyflow.app.data.remote.FlashcardReviewRequest
@@ -91,4 +93,8 @@ class FlashcardsRepository(private val api: FlashcardsApi) {
 
 class ReviewRepository(private val api: ReviewApi) {
     suspend fun getReport(): ReviewReport = Mappers.review(api.report().unwrap())
+}
+
+class CreditsRepository(private val api: CreditsApi) {
+    suspend fun getStatus(): CreditsStatus = Mappers.credits(api.get().unwrap())
 }

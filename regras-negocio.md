@@ -168,6 +168,44 @@
   (com dica quando falham), referências classificadas como "Válida" ou "Atenção" e uma
   lista de sugestões. Não há comparação com base externa (não é detecção de plágio).
 
+## Limites do plano gratuito e créditos avulsos
+
+- Plano gratuito: **1 revisão ABNT por mês** (compartilhada entre `POST /review/analyze` e
+  `POST /review/analyze-url`) e **1 simulado por mês** (`POST /simulations/generate`).
+  A cota é mensal por usuário e o mês/fuso são os do backend (`GET /study/credits` expõe
+  `month` e `timeZone`).
+- Excedente: cada uso além da cota gratuita consome **1 crédito avulso** de **R$ 5,00**
+  (`creditPriceCents: 500`), compartilhado entre revisão ABNT e simulado, sem expiração.
+  O crédito só é consumido quando a ação é concluída com sucesso.
+- `ADMIN` tem uso ilimitado e não consome cota nem crédito; os clientes não oferecem
+  compra para `ADMIN`.
+- `GET /study/credits` (envelope `DefaultResponse`, JWT normal) devolve
+  `{ month, timeZone, admin, features: { abntReview: { used, limit }, simulation: { used, limit } }, creditsBalance, creditPriceCents }`.
+  O web mostra cota/saldo na revisão ABNT, no simulado e no perfil; o Android mostra no
+  perfil (com pull-to-refresh e erro amigável com tentativa novamente).
+- Cota esgotada e sem créditos: a ação responde **HTTP 402** fora do envelope, com
+  `{"code":"PLAN_LIMIT_EXCEEDED","feature":"abntReview"|"simulation","limit":<n>,"current":<n|null>,"message":"<pt-BR>"}`
+  e **não é executada**. Os clientes preservam o status 402 e exibem modal/diálogo de
+  limite com a `message` do backend (ou fallback amigável), sem mostrar o erro genérico da
+  ação. No web, se houver crédito disponível o modal orienta tentar novamente e permite
+  atualizar o status; se o saldo for 0, oferece **Comprar crédito (R$ 5,00)**. No Android
+  o diálogo global abre o site no navegador externo (a compra não acontece no app).
+- Compra: `POST /study/credits/purchase` (body opcional `{ returnUrl?: string }`) cria a
+  sessão Stripe e devolve `{ paymentId, url, amountCents, currency, status }`; o cliente
+  abre `url` no navegador. O endpoint nunca responde 402; indisponibilidade de
+  `payments`/Stripe responde 503 e falha do Stripe 502, com `message` no corpo (o web
+  mostra a mensagem ou fallback amigável). No web a compra também fica disponível fora do
+  402 no painel de créditos para antecipação; o `returnUrl` é a URL atual com
+  `?credits=return`.
+- Retorno do pagamento no web: ao voltar para `?credits=return` (ou recarregar), o cliente
+  limpa o parâmetro preservando o hash, revalida `GET /study/credits` e mostra sucesso se
+  `creditsBalance > 0` (liberando refazer a ação). Se o saldo ainda estiver 0, mostra que a
+  confirmação está pendente e oferece **Atualizar**; a revalidação seguinte troca para
+  sucesso quando o crédito aparecer (o callback interno `payments` → `study` pode atrasar).
+- No Android, `studyflow.siteBaseUrl` (`STUDYFLOW_SITE_BASE_URL`) define a base do site
+  usada nos links externos (ex.: compra em `/app/study/#/profile`); sem configuração, cai
+  para a mesma base da API como os demais links do app.
+
 ## Não implementado (não usar como regra)
 
 - Notas/nota por disciplina, boletim ou cálculo de média: não existe entidade de

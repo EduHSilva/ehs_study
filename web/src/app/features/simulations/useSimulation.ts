@@ -1,5 +1,7 @@
 import { ref } from 'vue'
 import { useI18n } from '../../composables/useI18n'
+import { PlanLimitExceededError } from '../../composables/httpClient'
+import { useCredits } from '../credits/useCredits'
 import {
   deleteSimulation as deleteSimulationRequest,
   generateSimulation,
@@ -21,6 +23,7 @@ function friendlyError(error: unknown, fallback: string): string {
 
 export function useSimulation() {
   const { t } = useI18n()
+  const { handlePlanLimit, refresh: refreshCredits } = useCredits()
   const simulation = ref<SimulationDetail | null>(null)
   const loading = ref(false)
   const detailLoading = ref(false)
@@ -75,8 +78,13 @@ export function useSimulation() {
         attempts: []
       }
       void loadHistory(true)
+      void refreshCredits()
       return true
     } catch (e) {
+      if (e instanceof PlanLimitExceededError) {
+        handlePlanLimit(e)
+        return false
+      }
       error.value = friendlyError(e, t('simulationGenerateFailed'))
       return false
     } finally {

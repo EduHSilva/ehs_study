@@ -1,6 +1,9 @@
 package com.studyflow.app.data.mappers
 
 import com.studyflow.app.data.model.AbntCheck
+import com.studyflow.app.data.model.CreditsFeatureUsage
+import com.studyflow.app.data.model.CreditsFeatures
+import com.studyflow.app.data.model.CreditsStatus
 import com.studyflow.app.data.model.DailyTaskCompletion
 import com.studyflow.app.data.model.DailyTaskStatistics
 import com.studyflow.app.data.model.DashboardData
@@ -23,6 +26,8 @@ import com.studyflow.app.data.model.Task
 import com.studyflow.app.data.model.TaskStatus
 import com.studyflow.app.data.model.TaskType
 import com.studyflow.app.data.model.WeeklyProgress
+import com.studyflow.app.data.remote.CreditsFeatureDto
+import com.studyflow.app.data.remote.CreditsStatusDto
 import com.studyflow.app.data.remote.DashboardDto
 import com.studyflow.app.data.remote.DailyCompletionDto
 import com.studyflow.app.data.remote.DailyStatsDto
@@ -204,4 +209,24 @@ object Mappers {
             )
         },
     )
+
+    fun credits(dto: CreditsStatusDto): CreditsStatus = CreditsStatus(
+        month = dto.month.orEmpty(),
+        timeZone = dto.timeZone.orEmpty(),
+        admin = dto.admin == true,
+        features = CreditsFeatures(
+            abntReview = creditsUsage(dto.features?.abntReview),
+            simulation = creditsUsage(dto.features?.simulation),
+        ),
+        creditsBalance = dto.creditsBalance ?: 0,
+        creditPriceCents = dto.creditPriceCents ?: DEFAULT_CREDIT_PRICE_CENTS,
+    )
+
+    private fun creditsUsage(dto: CreditsFeatureDto?): CreditsFeatureUsage = CreditsFeatureUsage(
+        used = dto?.used ?: 0,
+        limit = dto?.limit ?: DEFAULT_FREE_LIMIT,
+    )
+
+    private const val DEFAULT_FREE_LIMIT = 1
+    private const val DEFAULT_CREDIT_PRICE_CENTS = 500
 }

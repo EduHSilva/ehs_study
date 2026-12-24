@@ -70,6 +70,36 @@ export class ApiError extends Error {
   }
 }
 
+export type PlanLimitFeature = 'abntReview' | 'simulation'
+
+interface PlanLimitPayload {
+  code?: unknown
+  feature?: unknown
+  limit?: unknown
+  current?: unknown
+  message?: unknown
+}
+
+/**
+ * 402 `PLAN_LIMIT_EXCEEDED`: o backend responde fora do envelope `DefaultResponse` com
+ * `{code, feature, limit, current, message}`. Mantemos o status e o corpo para a tela abrir
+ * o modal de limite em vez de um erro genérico.
+ */
+export class PlanLimitExceededError extends ApiError {
+  readonly code = 'PLAN_LIMIT_EXCEEDED'
+  readonly feature: PlanLimitFeature | string | null
+  readonly limit: number
+  readonly current: number | null
+
+  constructor(message: string, feature: string | null, limit: number, current: number | null) {
+    super(message, 402)
+    this.name = 'PlanLimitExceededError'
+    this.feature = feature
+    this.limit = limit
+    this.current = current
+  }
+}
+
 function clientTimeZone(): string | null {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || null
@@ -107,11 +137,21 @@ export async function httpClient<T>(path: string, init?: RequestInit): Promise<T
   const isAuthAttempt = path === '/users/auth/login' || path === '/users/auth/register'
   if (response.status === 401 && !isAuthAttempt) notifyUnauthorized()
   if (!response.ok) {
-    const message = await response
+    const body = await response
       .clone()
       .json()
-      .then((body: DefaultResponse<unknown>) => body?.message ?? null)
+      .then((parsed: DefaultResponse<unknown> & PlanLimitPayload) => parsed)
       .catch(() => null)
+    if (response.status === 402 && body?.code === 'PLAN_LIMIT_EXCEEDED') {
+      const message = typeof body.message === 'string' && body.message.trim()
+        ? body.message
+        : `Falha na API (${response.status})`
+      const feature = typeof body.feature === 'string' && body.feature ? body.feature : null
+      const limit = typeof body.limit === 'number' ? body.limit : 0
+      const current = typeof body.current === 'number' ? body.current : null
+      throw new PlanLimitExceededError(message, feature, limit, current)
+    }
+    const message = typeof body?.message === 'string' && body.message ? body.message : null
     throw new ApiError(message || `Falha na API (${response.status})`, response.status)
   }
   return response.json() as Promise<T>

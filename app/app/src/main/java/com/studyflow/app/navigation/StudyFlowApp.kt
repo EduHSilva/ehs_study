@@ -75,6 +75,7 @@ import com.studyflow.app.core.ui.theme.StudyFlowTheme
 import com.studyflow.app.feature.auth.AuthScreen
 import com.studyflow.app.feature.auth.BrandMark
 import com.studyflow.app.feature.auth.SessionViewModel
+import com.studyflow.app.feature.credits.PlanLimitDialog
 import com.studyflow.app.feature.dashboard.DashboardScreen
 import com.studyflow.app.feature.flashcards.FlashcardsScreen
 import com.studyflow.app.feature.kanban.KanbanScreen
@@ -284,6 +285,7 @@ private fun MainScaffold(user: AuthUser, onLogout: () -> Unit) {
             }
         }
     }
+    PlanLimitDialog()
 }
 
 @Composable

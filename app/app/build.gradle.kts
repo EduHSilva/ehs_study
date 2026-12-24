@@ -18,6 +18,7 @@ fun configValue(property: String, env: String, fallback: String): String =
     (localProperties.getProperty(property) ?: System.getenv(env) ?: fallback).trim()
 
 val apiBaseUrl = configValue("studyflow.apiBaseUrl", "STUDYFLOW_API_BASE_URL", "http://10.0.2.2/")
+val siteBaseUrl = configValue("studyflow.siteBaseUrl", "STUDYFLOW_SITE_BASE_URL", "")
 val googleWebClientId = configValue("studyflow.googleWebClientId", "STUDYFLOW_GOOGLE_WEB_CLIENT_ID", "")
 
 android {
@@ -33,6 +34,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "API_BASE_URL", "\"${apiBaseUrl.replace("\"", "\\\"")}\"")
+        buildConfigField("String", "SITE_BASE_URL", "\"${siteBaseUrl.replace("\"", "\\\"")}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${googleWebClientId.replace("\"", "\\\"")}\"")
     }
 

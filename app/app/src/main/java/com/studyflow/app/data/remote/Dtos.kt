@@ -338,3 +338,29 @@ data class ReviewReportDto(
     val abntChecks: List<AbntCheckDto>? = null,
     val references: List<ReferenceCheckDto>? = null,
 )
+
+// ---------------------------------------------------------------------------
+// Credits
+// ---------------------------------------------------------------------------
+
+@Serializable
+data class CreditsFeatureDto(
+    val used: Int? = null,
+    val limit: Int? = null,
+)
+
+@Serializable
+data class CreditsFeaturesDto(
+    val abntReview: CreditsFeatureDto? = null,
+    val simulation: CreditsFeatureDto? = null,
+)
+
+@Serializable
+data class CreditsStatusDto(
+    val month: String? = null,
+    val timeZone: String? = null,
+    val admin: Boolean? = null,
+    val features: CreditsFeaturesDto? = null,
+    val creditsBalance: Int? = null,
+    val creditPriceCents: Int? = null,
+)

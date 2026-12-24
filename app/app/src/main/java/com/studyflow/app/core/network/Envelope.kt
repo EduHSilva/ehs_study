@@ -14,10 +14,21 @@ data class Envelope<T>(
 /** `DELETE` também devolve o envelope, mas com `data` vazio. */
 typealias EmptyEnvelope = Envelope<JsonElement?>
 
-class ApiException(
+open class ApiException(
     override val message: String,
     val status: Int? = null,
 ) : Exception(message)
+
+/**
+ * 402 `PLAN_LIMIT_EXCEEDED`: a cota gratuita acabou e não há créditos. A ação não foi executada.
+ * `feature` é `abntReview` ou `simulation`; `current` pode vir nulo no contrato.
+ */
+class PlanLimitExceededException(
+    message: String,
+    val feature: String?,
+    val limit: Int,
+    val current: Int?,
+) : ApiException(message, 402)
 
 /**
  * `login` responde 202 (envelope sem `data`) quando a conta existe mas ainda

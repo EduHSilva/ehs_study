@@ -7,6 +7,7 @@ import com.studyflow.app.core.prefs.AppPreferences
 import com.studyflow.app.core.session.SessionManager
 import com.studyflow.app.core.settings.AppSettings
 import com.studyflow.app.data.remote.AuthApi
+import com.studyflow.app.data.remote.CreditsApi
 import com.studyflow.app.data.remote.DashboardApi
 import com.studyflow.app.data.remote.FlashcardsApi
 import com.studyflow.app.data.remote.FocusApi
@@ -15,6 +16,7 @@ import com.studyflow.app.data.remote.ProjectsApi
 import com.studyflow.app.data.remote.ReviewApi
 import com.studyflow.app.data.remote.TasksApi
 import com.studyflow.app.data.repository.AuthRepository
+import com.studyflow.app.data.repository.CreditsRepository
 import com.studyflow.app.data.repository.DashboardRepository
 import com.studyflow.app.data.repository.FlashcardsRepository
 import com.studyflow.app.data.repository.FocusRepository
@@ -47,6 +49,7 @@ class AppContainer(context: Context) {
     val flashcardsRepository = FlashcardsRepository(retrofit.create(FlashcardsApi::class.java))
     val projectsRepository = ProjectsRepository(retrofit.create(ProjectsApi::class.java))
     val reviewRepository = ReviewRepository(retrofit.create(ReviewApi::class.java))
+    val creditsRepository = CreditsRepository(retrofit.create(CreditsApi::class.java))
 
     val googleWebClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID
     val googleLoginEnabled: Boolean get() = googleWebClientId.isNotBlank()
