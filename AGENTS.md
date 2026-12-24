@@ -79,8 +79,10 @@ Execute a partir de `app/` (projeto Gradle com o módulo `:app`, ou seja, `app/a
   tolerante), `domain/` (regras puras, testáveis na JVM), `di/AppContainer` (injeção manual).
 - `core/` guarda infra: `network` (OkHttp/Retrofit/envelope), `session`, `settings`, `prefs`,
   `i18n` e `ui` (tema + componentes).
-- Navegação com Navigation Compose (drawer + bottom bar). Flashcards, simulado por IA e
-  revisão ABNT ainda não têm telas no Android (o web já tem).
+- Navegação com Navigation Compose (drawer + bottom bar). Flashcards têm tela somente
+  leitura/execução no Android (baralhos, cartões, fila de revisão e áudio abrindo no Drive);
+  cadastro/edição continuam exclusivos do web. Simulado por IA e revisão ABNT ainda não têm
+  telas no Android (o web já tem).
 - Sessão: `SessionManager` persiste token + usuário em `SharedPreferences` nas mesmas chaves do web
   (`studyflow-auth`, `studyflow-theme`, `studyflow-locale`). Resposta `401` expira a sessão; chamadas
   de `/tasks` enviam `X-User-ID`.

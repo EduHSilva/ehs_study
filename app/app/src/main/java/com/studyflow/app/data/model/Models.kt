@@ -135,3 +135,31 @@ data class ReviewReport(
     val abntChecks: List<AbntCheck>,
     val references: List<ReferenceCheck>,
 )
+
+data class FlashcardAudio(
+    val provider: String,
+    val fileId: String,
+    val name: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+)
+
+data class Flashcard(
+    val id: String,
+    val deckId: String?,
+    val front: String,
+    val back: String,
+    val dueDate: String?,
+    val intervalDays: Int,
+    val easeFactor: Double,
+    val repetitions: Int,
+    val lastReviewedAt: String?,
+    val audio: FlashcardAudio?,
+)
+
+data class FlashcardDeck(
+    val id: String,
+    val name: String,
+    val description: String?,
+    val dueCount: Long,
+)

@@ -4,6 +4,9 @@ import com.studyflow.app.data.model.AbntCheck
 import com.studyflow.app.data.model.DailyTaskCompletion
 import com.studyflow.app.data.model.DailyTaskStatistics
 import com.studyflow.app.data.model.DashboardData
+import com.studyflow.app.data.model.Flashcard
+import com.studyflow.app.data.model.FlashcardAudio
+import com.studyflow.app.data.model.FlashcardDeck
 import com.studyflow.app.data.model.FocusSession
 import com.studyflow.app.data.model.Note
 import com.studyflow.app.data.model.NoteFolder
@@ -24,6 +27,9 @@ import com.studyflow.app.data.remote.DashboardDto
 import com.studyflow.app.data.remote.DailyCompletionDto
 import com.studyflow.app.data.remote.DailyStatsDto
 import com.studyflow.app.data.remote.FocusSessionDto
+import com.studyflow.app.data.remote.FlashcardAudioDto
+import com.studyflow.app.data.remote.FlashcardDeckDto
+import com.studyflow.app.data.remote.FlashcardDto
 import com.studyflow.app.data.remote.FolderDto
 import com.studyflow.app.data.remote.VersionDto
 import com.studyflow.app.data.remote.NoteDto
@@ -145,6 +151,37 @@ object Mappers {
         id = dto.id,
         title = dto.title,
         dueDate = dto.dueDate,
+    )
+
+    fun flashcardAudio(dto: FlashcardAudioDto?): FlashcardAudio? {
+        if (dto == null || dto.provider.isNullOrBlank() || dto.fileId.isNullOrBlank()) return null
+        return FlashcardAudio(
+            provider = dto.provider,
+            fileId = dto.fileId,
+            name = dto.name.orEmpty(),
+            mimeType = dto.mimeType.orEmpty(),
+            sizeBytes = dto.sizeBytes ?: 0L,
+        )
+    }
+
+    fun flashcard(dto: FlashcardDto): Flashcard = Flashcard(
+        id = dto.id,
+        deckId = dto.deckId,
+        front = dto.front.orEmpty(),
+        back = dto.back.orEmpty(),
+        dueDate = dto.dueDate,
+        intervalDays = dto.intervalDays ?: 0,
+        easeFactor = dto.easeFactor ?: 2.5,
+        repetitions = dto.repetitions ?: 0,
+        lastReviewedAt = dto.lastReviewedAt,
+        audio = flashcardAudio(dto.audio),
+    )
+
+    fun flashcardDeck(dto: FlashcardDeckDto): FlashcardDeck = FlashcardDeck(
+        id = dto.id,
+        name = dto.name.orEmpty(),
+        description = dto.description,
+        dueCount = dto.dueCount ?: 0L,
     )
 
     fun focus(dto: FocusSessionDto): FocusSession = FocusSession(

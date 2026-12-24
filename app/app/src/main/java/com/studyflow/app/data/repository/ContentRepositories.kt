@@ -3,12 +3,16 @@ package com.studyflow.app.data.repository
 import com.studyflow.app.core.network.unwrap
 import com.studyflow.app.data.mappers.Mappers
 import com.studyflow.app.data.model.DashboardData
+import com.studyflow.app.data.model.Flashcard
+import com.studyflow.app.data.model.FlashcardDeck
 import com.studyflow.app.data.model.FocusSession
 import com.studyflow.app.data.model.Note
 import com.studyflow.app.data.model.NoteFolder
 import com.studyflow.app.data.model.ReviewReport
 import com.studyflow.app.data.remote.CreateFocusRequest
 import com.studyflow.app.data.remote.DashboardApi
+import com.studyflow.app.data.remote.FlashcardsApi
+import com.studyflow.app.data.remote.FlashcardReviewRequest
 import com.studyflow.app.data.remote.FocusApi
 import com.studyflow.app.data.remote.FolderRequest
 import com.studyflow.app.data.remote.NotesApi
@@ -63,6 +67,25 @@ class FocusRepository(private val api: FocusApi) {
 
     private companion object {
         const val LIST_PAGE_SIZE = 100
+    }
+}
+
+class FlashcardsRepository(private val api: FlashcardsApi) {
+    suspend fun getDecks(): List<FlashcardDeck> =
+        api.decks(page = 0, size = LIST_PAGE_SIZE).unwrap().items.orEmpty().map(Mappers::flashcardDeck)
+
+    suspend fun getCards(deckId: String): List<Flashcard> =
+        api.cards(deckId, page = 0, size = CARD_PAGE_SIZE).unwrap().items.orEmpty().map(Mappers::flashcard)
+
+    suspend fun getDueCards(): List<Flashcard> =
+        api.due(page = 0, size = CARD_PAGE_SIZE).unwrap().items.orEmpty().map(Mappers::flashcard)
+
+    suspend fun reviewCard(id: String, quality: String): Flashcard =
+        Mappers.flashcard(api.reviewCard(id, FlashcardReviewRequest(quality)).unwrap())
+
+    private companion object {
+        const val LIST_PAGE_SIZE = 100
+        const val CARD_PAGE_SIZE = 500
     }
 }
 
