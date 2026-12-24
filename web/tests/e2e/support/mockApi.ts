@@ -64,6 +64,33 @@ export interface MockFlashcardDeck {
   dueCount?: number
 }
 
+export interface MockSimulationQuestion {
+  prompt: string
+  options: string[]
+  correctIndex: number
+  explanation: string | null
+  sourceNoteTitle: string | null
+}
+
+export interface MockSimulationAttempt {
+  id: string
+  simulationId: string
+  correct: number
+  total: number
+  answers: Array<number | null>
+  submittedAt: string
+}
+
+export interface MockSimulation {
+  id: string
+  title: string
+  difficulty: string
+  questionCount: number
+  createdAt: string
+  questions: MockSimulationQuestion[]
+  attempts: MockSimulationAttempt[]
+}
+
 export interface MockRequest {
   method: string
   path: string
@@ -79,6 +106,7 @@ export interface MockState {
   tasks?: MockTask[]
   flashcardDecks?: MockFlashcardDeck[]
   flashcards?: MockFlashcard[]
+  simulations?: MockSimulation[]
   requests?: MockRequest[]
   nextProjectId?: number
   nextFolderId?: number
@@ -86,6 +114,8 @@ export interface MockState {
   nextTaskId?: number
   nextFlashcardDeckId?: number
   nextFlashcardId?: number
+  nextSimulationId?: number
+  nextSimulationAttemptId?: number
 }
 
 const USER = {
@@ -206,6 +236,101 @@ export async function mockApi(page: Page, state: MockState) {
 
     if (path === '/study/dashboard' && method === 'GET') {
       return fulfill(route, state.dashboard ?? DEFAULT_DASHBOARD)
+    }
+
+    if (path === '/study/simulations/generate' && method === 'POST') {
+      const body = request.postDataJSON() as { questionCount?: number; difficulty?: string }
+      const count = Math.max(1, Math.min(20, Number(body.questionCount ?? 5)))
+      const difficulty = body.difficulty === 'easy' || body.difficulty === 'hard' ? body.difficulty : 'medium'
+      const id = `simulation-${state.nextSimulationId ?? 10}`
+      state.nextSimulationId = (state.nextSimulationId ?? 10) + 1
+      const questions: MockSimulationQuestion[] = Array.from({ length: count }, (_, index) => ({
+        prompt: `Pergunta ${index + 1}?`,
+        options: ['Alternativa A', 'Alternativa B', 'Alternativa C', 'Alternativa D'],
+        correctIndex: 0,
+        explanation: `Explicação ${index + 1}`,
+        sourceNoteTitle: 'Biologia'
+      }))
+      const simulation: MockSimulation = {
+        id,
+        title: 'Simulado de Biologia',
+        difficulty,
+        questionCount: count,
+        createdAt: new Date().toISOString(),
+        questions,
+        attempts: []
+      }
+      state.simulations ??= []
+      state.simulations.unshift(simulation)
+      return fulfill(route, {
+        id: simulation.id,
+        title: simulation.title,
+        difficulty: simulation.difficulty,
+        createdAt: simulation.createdAt,
+        questions: simulation.questions
+      })
+    }
+
+    if (path === '/study/simulations' && method === 'GET') {
+      const page = Number(url.searchParams.get('page') ?? 0)
+      const size = Number(url.searchParams.get('size') ?? 20)
+      const all = state.simulations ?? []
+      const items = all.slice(page * size, page * size + size).map(simulation => {
+        const attempts = [...simulation.attempts]
+        const last = attempts[0] ?? null
+        const best = attempts.length ? Math.max(...attempts.map(attempt => attempt.correct)) : null
+        return {
+          id: simulation.id,
+          title: simulation.title,
+          difficulty: simulation.difficulty,
+          questionCount: simulation.questionCount,
+          createdAt: simulation.createdAt,
+          attemptsCount: attempts.length,
+          bestCorrect: best,
+          lastCorrect: last?.correct ?? null,
+          lastAttemptAt: last?.submittedAt ?? null
+        }
+      })
+      return fulfill(route, { total: all.length, page, size, items })
+    }
+
+    const simulationMatch = path.match(/^\/study\/simulations\/([^/]+)$/)
+    if (simulationMatch && method === 'GET') {
+      const simulation = (state.simulations ?? []).find(item => item.id === simulationMatch[1])
+      if (!simulation) return fulfill(route, null, 404)
+      return fulfill(route, simulation)
+    }
+
+    if (simulationMatch && method === 'DELETE') {
+      const before = state.simulations ?? []
+      state.simulations = before.filter(item => item.id !== simulationMatch[1])
+      return fulfill(route, null)
+    }
+
+    const simulationAttemptMatch = path.match(/^\/study\/simulations\/([^/]+)\/attempts$/)
+    if (simulationAttemptMatch && method === 'POST') {
+      const simulation = (state.simulations ?? []).find(item => item.id === simulationAttemptMatch[1])
+      if (!simulation) return fulfill(route, null, 404)
+      const body = request.postDataJSON() as { answers?: Array<number | null> }
+      const rawAnswers = body.answers ?? []
+      const answers = simulation.questions.map((_, index) => {
+        const value = rawAnswers[index]
+        return typeof value === 'number' ? value : null
+      })
+      const correct = simulation.questions.reduce((total, question, index) => (
+        answers[index] === question.correctIndex ? total + 1 : total
+      ), 0)
+      const attempt: MockSimulationAttempt = {
+        id: `attempt-${state.nextSimulationAttemptId ?? 10}`,
+        simulationId: simulation.id,
+        correct,
+        total: simulation.questions.length,
+        answers,
+        submittedAt: new Date().toISOString()
+      }
+      state.nextSimulationAttemptId = (state.nextSimulationAttemptId ?? 10) + 1
+      simulation.attempts.unshift(attempt)
+      return fulfill(route, attempt)
     }
 
     if (path === '/study/focus' && method === 'GET') {
