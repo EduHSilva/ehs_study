@@ -45,6 +45,36 @@ class AuthSerializationTest {
     }
 
     @Test
+    fun `login with google and password omits email`() {
+        val googleOnly = json.encodeToString(
+            LoginRequest.serializer(),
+            LoginRequest(tokenGmail = "google-id-token", app = "STUDY"),
+        )
+        assertTrue(googleOnly.contains("\"tokenGmail\":\"google-id-token\""))
+        assertFalse(googleOnly.contains("\"email\""))
+        assertFalse(googleOnly.contains("\"password\""))
+
+        val withPassword = json.encodeToString(
+            LoginRequest.serializer(),
+            LoginRequest(tokenGmail = "google-id-token", password = "segredo123", app = "STUDY"),
+        )
+        assertTrue(withPassword.contains("\"tokenGmail\":\"google-id-token\""))
+        assertTrue(withPassword.contains("\"password\":\"segredo123\""))
+        assertFalse(withPassword.contains("\"email\""))
+    }
+
+    @Test
+    fun `login sends identifier in email field`() {
+        val cpf = json.encodeToString(
+            LoginRequest.serializer(),
+            LoginRequest(email = "529.982.247-25", password = "segredo123", app = "STUDY"),
+        )
+        assertTrue(cpf.contains("\"email\":\"529.982.247-25\""))
+        assertTrue(cpf.contains("\"app\":\"STUDY\""))
+        assertFalse(cpf.contains("tokenGmail"))
+    }
+
+    @Test
     fun `link google sends tokenGmail`() {
         val body = json.encodeToString(
             LinkGoogleRequest.serializer(),

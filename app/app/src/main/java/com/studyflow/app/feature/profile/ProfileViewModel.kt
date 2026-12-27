@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.studyflow.app.core.network.ApiException
 import com.studyflow.app.data.repository.AuthRepository
 import com.studyflow.app.domain.auth.AuthValidation
+import com.studyflow.app.domain.auth.GoogleIdToken
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,9 @@ data class ProfileUiState(
     val googlePending: Boolean = false,
     val googleErrorKey: String? = null,
     val googleErrorMessage: String? = null,
+    /** E-mails usados no aviso `googleLinkEmailMismatch` (conta vs. Google). */
+    val googleErrorAccount: String? = null,
+    val googleErrorGoogle: String? = null,
     val googleSuccessKey: String? = null,
     val googleSuccessMessage: String? = null,
 )
@@ -62,11 +66,29 @@ class ProfileViewModel(
                     googlePending = true,
                     googleErrorKey = null,
                     googleErrorMessage = null,
+                    googleErrorAccount = null,
+                    googleErrorGoogle = null,
                     googleSuccessKey = null,
                     googleSuccessMessage = null,
                 )
             }
             try {
+                // Compara no cliente antes da API: evita o erro 400 e deixa claro qual conta
+                // Google foi selecionada. A API continua validando no servidor.
+                val accountEmail = session.value?.user?.email
+                val googleEmail = GoogleIdToken.decode(idToken).email
+                if (!accountEmail.isNullOrBlank() && !googleEmail.isNullOrBlank() &&
+                    !GoogleIdToken.emailsMatch(accountEmail, googleEmail)
+                ) {
+                    _state.update {
+                        it.copy(
+                            googleErrorKey = "googleLinkEmailMismatch",
+                            googleErrorAccount = accountEmail,
+                            googleErrorGoogle = googleEmail,
+                        )
+                    }
+                    return@launch
+                }
                 val message = authRepository.linkGoogle(idToken)
                 _state.update {
                     it.copy(googleSuccessKey = "googleLinkSuccess", googleSuccessMessage = message)
@@ -96,6 +118,8 @@ class ProfileViewModel(
                     googlePending = true,
                     googleErrorKey = null,
                     googleErrorMessage = null,
+                    googleErrorAccount = null,
+                    googleErrorGoogle = null,
                     googleSuccessKey = null,
                     googleSuccessMessage = null,
                 )
@@ -127,6 +151,8 @@ class ProfileViewModel(
             it.copy(
                 googleErrorKey = "googleLinkFailed",
                 googleErrorMessage = null,
+                googleErrorAccount = null,
+                googleErrorGoogle = null,
                 googleSuccessKey = null,
                 googleSuccessMessage = null,
             )

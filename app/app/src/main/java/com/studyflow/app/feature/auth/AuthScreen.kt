@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -37,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +63,7 @@ import com.studyflow.app.core.ui.components.ContentCard
 import com.studyflow.app.core.ui.components.ErrorBanner
 import com.studyflow.app.core.ui.components.SettingsActions
 import com.studyflow.app.core.ui.theme.StudyFlowTheme
+import com.studyflow.app.domain.auth.AuthValidation
 import com.studyflow.app.domain.auth.Cpf
 import com.studyflow.app.ui.LocalContainer
 import com.studyflow.app.ui.appViewModel
@@ -76,11 +79,29 @@ fun AuthScreen() {
     val s = LocalStrings.current
 
     var mode by rememberSaveable { mutableStateOf(AuthMode.LOGIN) }
+    var loginIdentifier by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
     var cpf by rememberSaveable { mutableStateOf("") }
     var showPassword by rememberSaveable { mutableStateOf(false) }
+    var googleLinkPassword by rememberSaveable { mutableStateOf("") }
+    var showGoogleLinkPassword by rememberSaveable { mutableStateOf(false) }
+
+    // Preenche e-mail e nome com os dados do token Google; ao remover o vínculo os
+    // valores continuam no formulário e o e-mail volta a ser editável.
+    LaunchedEffect(state.registerGoogleLinked, state.registerGoogleEmail, state.registerGoogleName) {
+        if (state.registerGoogleLinked) {
+            state.registerGoogleEmail?.let { email = it }
+            state.registerGoogleName?.let { username = it }
+        }
+    }
+    LaunchedEffect(state.googleLinkRequiredEmail) {
+        if (state.googleLinkRequiredEmail != null) {
+            googleLinkPassword = ""
+            showGoogleLinkPassword = false
+        }
+    }
 
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -89,14 +110,24 @@ fun AuthScreen() {
 
     val submit = {
         focusManager.clearFocus()
-        if (mode == AuthMode.LOGIN) vm.login(email, password)
+        if (mode == AuthMode.LOGIN) vm.login(loginIdentifier, password)
         else vm.register(email, username, password, cpf)
     }
 
     val switchMode = { next: AuthMode ->
+        if (next == AuthMode.REGISTER && email.isBlank()) {
+            val identifier = loginIdentifier.trim()
+            if (identifier.contains('@') && AuthValidation.isValidLoginIdentifier(identifier)) {
+                email = identifier
+            }
+        }
+        if (next == AuthMode.LOGIN && loginIdentifier.isBlank() && email.isNotBlank()) {
+            loginIdentifier = email.trim()
+        }
         mode = next
         showPassword = false
         vm.clearRegisterGoogleToken()
+        vm.dismissGoogleLinkPrompt()
         vm.clearError()
     }
 
@@ -202,13 +233,27 @@ fun AuthScreen() {
 
                     Spacer(Modifier.height(14.dp))
                     OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text(s["emailLabel"]) },
-                        placeholder = { Text(s["emailPlaceholder"]) },
+                        value = if (mode == AuthMode.LOGIN) loginIdentifier else email,
+                        onValueChange = { value ->
+                            if (mode == AuthMode.LOGIN) {
+                                loginIdentifier = AuthValidation.formatLoginIdentifier(value)
+                            } else if (!state.registerGoogleLinked) {
+                                email = value
+                            }
+                        },
+                        label = {
+                            Text(if (mode == AuthMode.LOGIN) s["loginIdentifierLabel"] else s["emailLabel"])
+                        },
+                        placeholder = {
+                            Text(
+                                if (mode == AuthMode.LOGIN) s["loginIdentifierPlaceholder"]
+                                else s["emailPlaceholder"],
+                            )
+                        },
                         singleLine = true,
+                        readOnly = mode == AuthMode.REGISTER && state.registerGoogleLinked,
                         keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Email,
+                            keyboardType = if (mode == AuthMode.LOGIN) KeyboardType.Text else KeyboardType.Email,
                             imeAction = ImeAction.Next,
                         ),
                         modifier = Modifier.fillMaxWidth(),
@@ -336,6 +381,17 @@ fun AuthScreen() {
                     if (errorKey != null || errorMessage != null) {
                         Spacer(Modifier.height(14.dp))
                         ErrorBanner(message = errorMessage ?: s[errorKey ?: ""])
+                        if (mode == AuthMode.REGISTER && state.registerErrorStatus == 409) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                s["registerCpfLoginGuide"],
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StudyFlowTheme.colors.danger,
+                            )
+                            TextButton(onClick = { switchMode(AuthMode.LOGIN) }) {
+                                Text(s["goToLogin"], style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
 
                     val noticeKey = if (mode == AuthMode.LOGIN) state.noticeKey else null
@@ -441,6 +497,75 @@ fun AuthScreen() {
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+
+    val googleLinkEmail = state.googleLinkRequiredEmail
+    if (googleLinkEmail != null) {
+        val linkError = state.googleLinkErrorMessage ?: state.googleLinkErrorKey?.let { s[it] }
+        AlertDialog(
+            onDismissRequest = { vm.dismissGoogleLinkPrompt() },
+            title = { Text(s["googleLinkConfirmTitle"]) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(s.format("googleLinkRequiredPrompt", "email" to googleLinkEmail))
+                    OutlinedTextField(
+                        value = googleLinkPassword,
+                        onValueChange = {
+                            googleLinkPassword = it
+                            vm.clearGoogleLinkError()
+                        },
+                        label = { Text(s["passwordLabel"]) },
+                        singleLine = true,
+                        isError = linkError != null,
+                        visualTransformation = if (showGoogleLinkPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showGoogleLinkPassword = !showGoogleLinkPassword }) {
+                                Icon(
+                                    imageVector = if (showGoogleLinkPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    contentDescription = s[if (showGoogleLinkPassword) "hidePassword" else "showPassword"],
+                                )
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { vm.confirmGoogleLink(googleLinkPassword) }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (linkError != null) {
+                        Text(
+                            linkError,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { vm.confirmGoogleLink(googleLinkPassword) },
+                    enabled = !state.googleLinkPending,
+                ) {
+                    if (state.googleLinkPending) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(if (state.googleLinkPending) s["loggingIn"] else s["loginAction"])
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { vm.dismissGoogleLinkPrompt() },
+                    enabled = !state.googleLinkPending,
+                ) {
+                    Text(s["cancelAction"])
+                }
+            },
+        )
     }
 }
 

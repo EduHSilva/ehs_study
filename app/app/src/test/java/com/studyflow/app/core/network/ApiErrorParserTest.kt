@@ -67,7 +67,39 @@ class ApiErrorParserTest {
 
         assertEquals(409, error.status)
         assertEquals("CPF já cadastrado", error.message)
+        assertNull(error.code)
         assertTrue(error !is PlanLimitExceededException)
+    }
+
+    @Test
+    fun `envelope error keeps code from data code`() {
+        val error = ApiErrorParser.parse(
+            409,
+            """{"message":"Já existe uma conta com este e-mail. Confirme sua senha para vincular o Google e entrar.","data":{"code":"GOOGLE_LINK_REQUIRED"},"links":null}""",
+            json,
+        )
+
+        assertEquals(409, error.status)
+        assertEquals("GOOGLE_LINK_REQUIRED", error.code)
+        assertEquals(
+            "Já existe uma conta com este e-mail. Confirme sua senha para vincular o Google e entrar.",
+            error.message,
+        )
+    }
+
+    @Test
+    fun `envelope error keeps top-level code and ignores non-object data`() {
+        val topLevel = ApiErrorParser.parse(400, """{"code":"SOME_CODE","message":"Erro"}""", json)
+        assertEquals("SOME_CODE", topLevel.code)
+        assertEquals("Erro", topLevel.message)
+
+        val nonObjectData = ApiErrorParser.parse(
+            400,
+            """{"message":"Erro com data","data":["x"]}""",
+            json,
+        )
+        assertNull(nonObjectData.code)
+        assertEquals("Erro com data", nonObjectData.message)
     }
 
     @Test

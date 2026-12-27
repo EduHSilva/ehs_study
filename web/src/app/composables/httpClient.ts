@@ -62,12 +62,28 @@ export function unwrap<T>(res: DefaultResponse<T>): T {
   throw new Error(res?.message ?? 'Resposta inesperada da API')
 }
 
-/** Erro HTTP com o status e a `message` do `DefaultResponse` do backend. */
+/**
+ * Erro HTTP com o status e a `message` do `DefaultResponse` do backend. `code` preserva
+ * `data.code` quando o backend sinaliza um fluxo específico (ex.: `GOOGLE_LINK_REQUIRED`).
+ */
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code: string | null = null) {
     super(message)
     this.name = 'ApiError'
   }
+}
+
+interface ErrorCodePayload {
+  code?: unknown
+  data?: unknown
+}
+
+export function extractErrorCode(body: ErrorCodePayload | null | undefined): string | null {
+  const data = body?.data
+  const dataCode = data && typeof data === 'object' ? (data as { code?: unknown }).code : undefined
+  if (typeof dataCode === 'string' && dataCode.trim()) return dataCode
+  if (typeof body?.code === 'string' && body.code.trim()) return body.code
+  return null
 }
 
 export type PlanLimitFeature = 'abntReview' | 'simulation'
@@ -152,7 +168,7 @@ export async function httpClient<T>(path: string, init?: RequestInit): Promise<T
       throw new PlanLimitExceededError(message, feature, limit, current)
     }
     const message = typeof body?.message === 'string' && body.message ? body.message : null
-    throw new ApiError(message || `Falha na API (${response.status})`, response.status)
+    throw new ApiError(message || `Falha na API (${response.status})`, response.status, extractErrorCode(body))
   }
   return response.json() as Promise<T>
 }

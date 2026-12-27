@@ -24,16 +24,25 @@ class AuthRepository(
 ) {
     val session = sessionManager.session
 
-    suspend fun login(email: String, password: String): AuthSession =
+    /** `identifier` pode ser e-mail ou CPF (mascarado); o back aceita os dois no campo `email`. */
+    suspend fun login(identifier: String, password: String): AuthSession =
         sessionFrom(
             api.login(
-                LoginRequest(email = email.trim(), password = password, app = APP_SCOPE),
+                LoginRequest(email = identifier.trim(), password = password, app = APP_SCOPE),
             ),
         )
 
     /** Mesmo endpoint; o back aceita `tokenGmail` no lugar de e-mail/senha. */
     suspend fun loginWithGoogle(idToken: String): AuthSession =
         sessionFrom(api.login(LoginRequest(tokenGmail = idToken, app = APP_SCOPE)))
+
+    /** Confirma a senha da conta existente para vincular o Google e entrar (sem `email`). */
+    suspend fun loginWithGoogleAndPassword(idToken: String, password: String): AuthSession =
+        sessionFrom(
+            api.login(
+                LoginRequest(tokenGmail = idToken, password = password, app = APP_SCOPE),
+            ),
+        )
 
     suspend fun register(
         email: String,
