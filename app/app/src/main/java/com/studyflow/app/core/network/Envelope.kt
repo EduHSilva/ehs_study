@@ -17,6 +17,8 @@ typealias EmptyEnvelope = Envelope<JsonElement?>
 open class ApiException(
     override val message: String,
     val status: Int? = null,
+    /** Código de erro opcional do backend (`data.code` ou `code` no corpo). */
+    val code: String? = null,
 ) : Exception(message)
 
 /**

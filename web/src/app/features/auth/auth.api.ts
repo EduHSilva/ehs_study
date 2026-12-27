@@ -35,20 +35,30 @@ function toSession(res: DefaultResponse<LoginPayload>): AuthSession {
   return { token: payload.token, user: toAuthUser(payload) }
 }
 
-export async function login(credentials: { email: string; password: string }): Promise<AuthSession> {
+// O backend aceita e-mail ou CPF no campo `email` do login; o front só transporta o
+// identificador validado (CPF pode ir mascarado ou com 11 dígitos).
+export async function login(credentials: { identifier: string; password: string }): Promise<AuthSession> {
   const res = await httpClient<DefaultResponse<LoginPayload>>('/users/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ ...credentials, app: 'STUDY' })
+    body: JSON.stringify({
+      email: credentials.identifier.trim(),
+      password: credentials.password,
+      app: 'STUDY'
+    })
   })
   return toSession(res)
 }
 
 // O mesmo `POST /auth/login`: o `AuthRequestDTO` do back aceita `tokenGmail` no lugar de
 // email/senha. O front manda o ID token (JWT) que o Google Identity Services devolve.
-export async function loginWithGoogle(idToken: string): Promise<AuthSession> {
+// Com `password`, o back valida a senha da conta com o e-mail Google, vincula e entra
+// (fluxo de `GOOGLE_LINK_REQUIRED`), sem enviar `email`.
+export async function loginWithGoogle(idToken: string, password?: string): Promise<AuthSession> {
+  const payload: Record<string, string> = { tokenGmail: idToken, app: 'STUDY' }
+  if (password !== undefined) payload.password = password
   const res = await httpClient<DefaultResponse<LoginPayload>>('/users/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ tokenGmail: idToken, app: 'STUDY' })
+    body: JSON.stringify(payload)
   })
   return toSession(res)
 }

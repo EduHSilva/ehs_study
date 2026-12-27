@@ -9,7 +9,9 @@ import {
 import { resetSessionCache } from '../../composables/useSessionCache'
 import { navigate } from '../../composables/useNavigation'
 import { AppAccessEmailSentError, linkGoogle as linkGoogleRequest, login as loginRequest, loginWithGoogle as googleLoginRequest, me as meRequest, register as registerRequest, unlinkGoogle as unlinkGoogleRequest, updateUserName } from './auth.api'
-import { isValidCpf, normalizeCpf } from './cpf'
+import { normalizeCpf } from './cpf'
+import { decodeGoogleIdToken } from './googleToken'
+import { emailsMatch, validateCpf, validateEmail, validateLoginIdentifier, validatePassword, validateUsername } from './validation'
 import type { AuthSession, Credentials, RegisterInput } from './types'
 
 function readStoredSession(): AuthSession | null {
@@ -27,12 +29,12 @@ function persistSession(session: AuthSession) {
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session))
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 const validateCredentials = (credentials: Credentials): string | null => {
   const { t } = useI18n()
-  if (!EMAIL_PATTERN.test(credentials.email)) return t('invalidEmail')
-  if (credentials.password.length < 6) return t('passwordTooShort')
+  const identifierError = validateLoginIdentifier(credentials.identifier)
+  if (identifierError) return t(identifierError)
+  const passwordError = validatePassword(credentials.password)
+  if (passwordError) return t(passwordError)
   return null
 }
 
@@ -45,7 +47,14 @@ const isAuthenticated = computed(() => session.value !== null)
 
 const registerPending = ref(false)
 const registerError = ref<string | null>(null)
+/** Status HTTP do último erro de cadastro (409 = CPF já cadastrado). */
+const registerErrorStatus = ref<number | null>(null)
 const registerSuccess = ref(false)
+
+/** 409 `GOOGLE_LINK_REQUIRED`: pede a senha da conta existente para vincular o Google e entrar. */
+const googleLinkRequired = ref<{ email: string; idToken: string } | null>(null)
+const googleLinkPending = ref(false)
+const googleLinkError = ref<string | null>(null)
 
 function doLogout() {
   notifyUnauthorized()
@@ -60,8 +69,8 @@ if (typeof window !== 'undefined') {
   })
 }
 
-async function login(email: string, password: string): Promise<boolean> {
-  const credentials = { email: email.trim(), password }
+async function login(identifier: string, password: string): Promise<boolean> {
+  const credentials = { identifier: identifier.trim(), password }
   const invalidReason = validateCredentials(credentials)
   if (invalidReason) {
     error.value = invalidReason
@@ -82,7 +91,7 @@ async function login(email: string, password: string): Promise<boolean> {
       emailSent.value = e.message
       return false
     }
-    error.value = useI18n().t('loginFailed')
+    error.value = e instanceof ApiError && e.message ? e.message : useI18n().t('loginFailed')
     return false
   } finally {
     pending.value = false
@@ -93,6 +102,7 @@ async function loginWithGoogle(idToken: string): Promise<boolean> {
   pending.value = true
   error.value = null
   emailSent.value = null
+  googleLinkError.value = null
   try {
     const nextSession = await googleLoginRequest(idToken)
     resetSessionCache()
@@ -105,17 +115,64 @@ async function loginWithGoogle(idToken: string): Promise<boolean> {
       emailSent.value = e.message
       return false
     }
+    if (e instanceof ApiError && e.status === 409 && e.code === 'GOOGLE_LINK_REQUIRED') {
+      // Conta com o e-mail Google já existe sem vínculo: pede a senha para vincular e entrar.
+      googleLinkRequired.value = { email: decodeGoogleIdToken(idToken).email ?? '', idToken }
+      googleLinkError.value = null
+      return false
+    }
     if (e instanceof ApiError && e.status === 401) {
       // Login com Google sem vínculo: o backend não cria conta e orienta a entrar por
       // e-mail/senha para vincular no perfil. Mostra a orientação, não "sessão expirada".
       error.value = e.message || useI18n().t('googleLoginUnlinked')
       return false
     }
-    error.value = useI18n().t('googleLoginFailed')
+    error.value = e instanceof ApiError && e.message ? e.message : useI18n().t('googleLoginFailed')
     return false
   } finally {
     pending.value = false
   }
+}
+
+/** Confirma a senha no modal de vínculo (`tokenGmail` + senha, sem `email`). */
+async function confirmGoogleLink(password: string): Promise<boolean> {
+  const prompt = googleLinkRequired.value
+  if (!prompt || googleLinkPending.value) return false
+  const passwordError = validatePassword(password)
+  if (passwordError) {
+    googleLinkError.value = useI18n().t(passwordError)
+    return false
+  }
+  googleLinkPending.value = true
+  googleLinkError.value = null
+  try {
+    const nextSession = await googleLoginRequest(prompt.idToken, password)
+    resetSessionCache()
+    session.value = nextSession
+    persistSession(session.value)
+    googleLinkRequired.value = null
+    navigate('dashboard')
+    return true
+  } catch (e) {
+    if (e instanceof AppAccessEmailSentError) {
+      googleLinkRequired.value = null
+      emailSent.value = e.message
+      return false
+    }
+    if (e instanceof ApiError && (e.status === 400 || e.status === 409) && e.message) {
+      googleLinkError.value = e.message
+      return false
+    }
+    googleLinkError.value = e instanceof ApiError && e.message ? e.message : useI18n().t('googleLoginFailed')
+    return false
+  } finally {
+    googleLinkPending.value = false
+  }
+}
+
+function cancelGoogleLink() {
+  googleLinkRequired.value = null
+  googleLinkError.value = null
 }
 
 function logout() {
@@ -156,24 +213,33 @@ async function register(input: Omit<RegisterInput, 'role'>): Promise<boolean> {
   const email = input.email.trim()
   const username = input.username.trim()
   const cpf = normalizeCpf(input.cpf)
-  if (!EMAIL_PATTERN.test(email)) {
-    registerError.value = t('invalidEmail')
+  const emailError = validateEmail(email)
+  if (emailError) {
+    registerError.value = t(emailError)
+    registerErrorStatus.value = null
     return false
   }
-  if (username.length < 2) {
-    registerError.value = t('usernameTooShort')
+  const usernameError = validateUsername(username)
+  if (usernameError) {
+    registerError.value = t(usernameError)
+    registerErrorStatus.value = null
     return false
   }
-  if (input.password.length < 6) {
-    registerError.value = t('passwordTooShort')
+  const passwordError = validatePassword(input.password)
+  if (passwordError) {
+    registerError.value = t(passwordError)
+    registerErrorStatus.value = null
     return false
   }
-  if (!isValidCpf(cpf)) {
-    registerError.value = t('invalidCpf')
+  const cpfError = validateCpf(cpf)
+  if (cpfError) {
+    registerError.value = t(cpfError)
+    registerErrorStatus.value = null
     return false
   }
   registerPending.value = true
   registerError.value = null
+  registerErrorStatus.value = null
   registerSuccess.value = false
   try {
     const tokenGmail = input.tokenGmail?.trim()
@@ -189,6 +255,7 @@ async function register(input: Omit<RegisterInput, 'role'>): Promise<boolean> {
     return true
   } catch (e) {
     registerError.value = e instanceof ApiError && e.message ? e.message : t('registerFailed')
+    registerErrorStatus.value = e instanceof ApiError ? e.status : null
     return false
   } finally {
     registerPending.value = false
@@ -204,11 +271,17 @@ export function useAuth() {
     emailSent,
     login,
     loginWithGoogle,
+    googleLinkRequired,
+    googleLinkPending,
+    googleLinkError,
+    confirmGoogleLink,
+    cancelGoogleLink,
     logout,
     initAuth,
     register,
     registerPending,
     registerError,
+    registerErrorStatus,
     registerSuccess
   }
 }
@@ -256,6 +329,12 @@ async function linkGoogleAccount(idToken: string): Promise<boolean> {
   googleAccountError.value = null
   googleAccountNotice.value = null
   try {
+    const accountEmail = session.value?.user.email
+    const googleEmail = decodeGoogleIdToken(idToken).email
+    if (accountEmail && googleEmail && !emailsMatch(accountEmail, googleEmail)) {
+      googleAccountError.value = t('googleLinkEmailMismatch', { account: accountEmail, google: googleEmail })
+      return false
+    }
     const message = await linkGoogleRequest(idToken)
     await refreshCurrentUser()
     googleAccountNotice.value = message || t('googleLinkSuccess')

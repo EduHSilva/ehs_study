@@ -82,7 +82,22 @@ fun ProfileScreen() {
         !googleEmail.isNullOrBlank() -> s.format("googleAccountLinkedEmail", "email" to googleEmail)
         else -> s["googleAccountLinked"]
     }
-    val googleError = state.googleErrorMessage ?: state.googleErrorKey?.let { s[it] }
+    val googleErrorMessage = state.googleErrorMessage
+    val googleErrorKey = state.googleErrorKey
+    val googleErrorAccount = state.googleErrorAccount
+    val googleErrorGoogle = state.googleErrorGoogle
+    val googleError = when {
+        googleErrorMessage != null -> googleErrorMessage
+        googleErrorKey == "googleLinkEmailMismatch" &&
+            googleErrorAccount != null && googleErrorGoogle != null ->
+            s.format(
+                "googleLinkEmailMismatch",
+                "account" to googleErrorAccount,
+                "google" to googleErrorGoogle,
+            )
+        googleErrorKey != null -> s[googleErrorKey]
+        else -> null
+    }
     val googleSuccess = state.googleSuccessMessage ?: state.googleSuccessKey?.let { s[it] }
 
     RefreshableLazyColumn(

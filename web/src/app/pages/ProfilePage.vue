@@ -114,7 +114,7 @@ const confirmUnlink = () => {
 .google-status.linked{color:var(--color-success);font-weight:600}
 .google-hint,.google-action-title,.form-hint{margin:0;font-size:12px;color:var(--color-subtle)}
 .google-action-title{font-weight:600;color:var(--color-muted)}
-.google-slot{display:grid;place-items:center;min-height:44px}
+.google-slot{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;max-width:100%;min-height:44px}
 .profile-google .button{width:100%;height:42px;font-weight:600}
 .field input:disabled{background:var(--color-bg);color:var(--color-muted)}
 </style>

@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue'
+import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import { useTheme } from './useTheme'
 
 const GSI_SRC = 'https://accounts.google.com/gsi/client'
@@ -94,6 +94,25 @@ export function useGoogleIdentity(container: Ref<HTMLElement | null>, onCredenti
   let renderedTheme = ''
   let renderedWidth = 0
   let renderedEl: HTMLElement | null = null
+  let resizeObserver: ResizeObserver | null = null
+  let observedEl: HTMLElement | null = null
+
+  const measureWidth = (el: HTMLElement): number => {
+    const available = Math.floor(el.clientWidth || el.getBoundingClientRect().width || 0)
+    // O GSI aceita de 200 a 400px; em telas estreitas o slot ocupa 100% do card e o
+    // botão acompanha a largura real para não vazar nem ficar desalinhado.
+    return Math.max(200, Math.min(400, available || 300))
+  }
+
+  const observeResize = (el: HTMLElement) => {
+    if (typeof ResizeObserver === 'undefined' || observedEl === el) return
+    resizeObserver?.disconnect()
+    observedEl = el
+    resizeObserver = new ResizeObserver(() => {
+      if (container.value === el) void render(el)
+    })
+    resizeObserver.observe(el)
+  }
 
   const render = async (el: HTMLElement) => {
     if (!enabled) return
@@ -106,7 +125,7 @@ export function useGoogleIdentity(container: Ref<HTMLElement | null>, onCredenti
       // formulario (login <-> cadastro) recria o elemento: precisa redesenhar e
       // reinicializar o callback, mesmo com o mesmo tema e largura.
       const mode = theme.value === 'dark' ? 'filled_black' : 'outline'
-      const width = Math.max(200, Math.min(400, Math.floor(el.getBoundingClientRect().width) || 300))
+      const width = measureWidth(el)
       if (renderedEl === el && mode === renderedTheme && width === renderedWidth) return
       renderedTheme = mode
       renderedWidth = width
@@ -133,9 +152,27 @@ export function useGoogleIdentity(container: Ref<HTMLElement | null>, onCredenti
   }
 
   // `flush: 'post'` garante que o elemento ja esteja no documento quando o Google tentar
-  // medir a largura do botao.
-  watch(container, (el) => { if (el) void render(el) }, { flush: 'post' })
+  // medir a largura do botao. O ResizeObserver redesenha quando o card muda de largura
+  // (troca de formulário, rotação ou breakpoint mobile), evitando iframe maior que o card.
+  watch(container, (el) => {
+    if (!el) {
+      resizeObserver?.disconnect()
+      resizeObserver = null
+      observedEl = null
+      renderedEl = null
+      renderedTheme = ''
+      renderedWidth = 0
+      return
+    }
+    observeResize(el)
+    void render(el)
+  }, { flush: 'post' })
   watch(theme, () => { if (container.value) void render(container.value) })
+  onBeforeUnmount(() => {
+    resizeObserver?.disconnect()
+    resizeObserver = null
+    observedEl = null
+  })
 
   return { enabled, failed, clientId }
 }

@@ -132,6 +132,15 @@ export interface MockState {
   abntLimitExceeded?: boolean
   requests?: MockRequest[]
   registerFailure?: { status: number; message: string }
+  loginFailure?: { status: number; message: string }
+  /** 202 no login (conta sem acesso ao app): instruções enviadas por e-mail. */
+  loginAppAccessRequired?: boolean
+  /** 409 GOOGLE_LINK_REQUIRED para login só com tokenGmail em conta existente sem vínculo. */
+  googleLinkRequired?: boolean
+  /** Senha esperada no modal de vínculo Google (padrão: 123456). */
+  googleLinkPassword?: string
+  /** 409 extra ao confirmar a senha no modal de vínculo. */
+  googleLinkConflict?: { status: number; message: string }
   googleLinkFailure?: { status: number; message: string }
   googleUnlinkFailure?: { status: number; message: string }
   googleLinked?: boolean
@@ -194,8 +203,8 @@ async function fulfill(route: Route, data: unknown, status = 200, message = 'ok'
   await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(envelope(data, message)) })
 }
 
-async function fulfillError(route: Route, status: number, message: string) {
-  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(envelope(null, message)) })
+async function fulfillError(route: Route, status: number, message: string, data: unknown = null) {
+  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(envelope(data, message)) })
 }
 
 async function fulfillPlanLimit(
@@ -242,22 +251,58 @@ export async function signIn(page: Page) {
   })
 }
 
+export interface GoogleTokenPayload {
+  email?: string
+  name?: string
+  given_name?: string
+  family_name?: string
+}
+
+/** Monta um JWT sem assinatura válida só para o decode local do front (o back valida). */
+export function googleIdToken(payload: GoogleTokenPayload): string {
+  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  return `${encode({ alg: 'none', typ: 'JWT' })}.${encode(payload)}.signature`
+}
+
+export function decodeTokenPayload(token: string | undefined | null): GoogleTokenPayload | null {
+  if (!token) return null
+  const parts = token.split('.')
+  if (parts.length < 2) return null
+  try {
+    const raw = Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')
+    return JSON.parse(raw) as GoogleTokenPayload
+  } catch {
+    return null
+  }
+}
+
 /** Stub do Google Identity Services: desenha um botão que devolve `credential` ao clicar. */
-export async function mockGoogleIdentity(page: Page, credential = 'google-id-token') {
+export async function mockGoogleIdentity(
+  page: Page,
+  credential = googleIdToken({ email: 'ana@uni.br', name: 'Ana Souza' })
+) {
   await page.addInitScript((token: string) => {
     let lastCallback: ((response: { credential?: string }) => void) | null = null
-    ;(window as unknown as { google: unknown }).google = {
+    ;(window as unknown as { google: { accounts: { id: { initialize: (c: unknown) => void; renderButton: (parent: HTMLElement, options?: { width?: number }) => void } } } }).google = {
       accounts: {
         id: {
           initialize(config: { callback: (response: { credential?: string }) => void }) {
             lastCallback = config.callback
           },
-          renderButton(parent: HTMLElement) {
+          renderButton(parent: HTMLElement, options?: { width?: number }) {
+            const callback = lastCallback
+            const wrapper = document.createElement('div')
+            // Simula o iframe do GSI com largura fixa igual à configurada pelo front.
+            wrapper.style.width = `${options?.width ?? 300}px`
+            wrapper.style.maxWidth = '100%'
+            wrapper.style.display = 'flex'
+            wrapper.style.justifyContent = 'center'
             const button = document.createElement('button')
             button.type = 'button'
             button.textContent = 'Continuar com Google'
-            button.addEventListener('click', () => lastCallback?.({ credential: token }))
-            parent.replaceChildren(button)
+            button.addEventListener('click', () => callback?.({ credential: token }))
+            wrapper.appendChild(button)
+            parent.replaceChildren(wrapper)
           }
         }
       }
@@ -279,16 +324,58 @@ export async function mockApi(page: Page, state: MockState) {
   await page.route('**/users/auth/me', route => fulfill(route, user))
 
   await page.route('**/users/auth/login', async route => {
-    const body = route.request().postDataJSON() as { email?: string; tokenGmail?: string } | null
+    const body = route.request().postDataJSON() as { email?: string; password?: string; tokenGmail?: string } | null
     record('POST', '/users/auth/login', body)
-    if (body?.tokenGmail && !user.googleLinked) {
-      return fulfillError(
-        route,
-        401,
-        'Conta Google não vinculada. Entre com e-mail e senha e vincule o Google no seu perfil.'
-      )
+    if (state.loginFailure) {
+      return fulfillError(route, state.loginFailure.status, state.loginFailure.message)
     }
-    await fulfill(route, { ...user, email: body?.email ?? user.email, token: 'test-token' })
+    if (body?.tokenGmail) {
+      const googleEmail = decodeTokenPayload(body.tokenGmail)?.email ?? state.googleEmail ?? 'ana@uni.br'
+      if (body.password !== undefined && body.password !== '') {
+        if (state.googleLinkRequired) {
+          const expected = state.googleLinkPassword ?? '123456'
+          if (body.password !== expected) {
+            return fulfillError(route, 400, 'Senha incorreta. Tente novamente.')
+          }
+          if (state.googleLinkConflict) {
+            return fulfillError(route, state.googleLinkConflict.status, state.googleLinkConflict.message)
+          }
+          user.googleLinked = true
+          user.googleEmail = googleEmail
+          state.googleLinked = true
+          state.googleEmail = googleEmail
+          if (state.loginAppAccessRequired) return fulfill(route, null, 202, 'Enviamos as instruções de acesso para o seu e-mail.')
+          return fulfill(route, { ...user, token: 'test-token' })
+        }
+        return fulfillError(
+          route,
+          401,
+          'Conta Google não vinculada. Entre com e-mail e senha e vincule o Google no seu perfil.'
+        )
+      }
+      if (state.googleLinkRequired) {
+        return fulfill(
+          route,
+          { code: 'GOOGLE_LINK_REQUIRED' },
+          409,
+          'Já existe uma conta com este e-mail. Confirme sua senha para vincular o Google e entrar.'
+        )
+      }
+      if (!user.googleLinked) {
+        return fulfillError(
+          route,
+          401,
+          'Conta Google não vinculada. Entre com e-mail e senha e vincule o Google no seu perfil.'
+        )
+      }
+      if (state.loginAppAccessRequired) return fulfill(route, null, 202, 'Enviamos as instruções de acesso para o seu e-mail.')
+      await fulfill(route, { ...user, token: 'test-token' })
+      return
+    }
+    if (state.loginAppAccessRequired) return fulfill(route, null, 202, 'Enviamos as instruções de acesso para o seu e-mail.')
+    const identifier = body?.email ?? user.email
+    const resolvedEmail = identifier.includes('@') ? identifier : user.email
+    await fulfill(route, { ...user, email: resolvedEmail, token: 'test-token' })
   })
 
   await page.route('**/users/auth/register', async route => {
@@ -301,13 +388,17 @@ export async function mockApi(page: Page, state: MockState) {
   })
 
   await page.route('**/users/auth/google/link', async route => {
-    const body = route.request().postDataJSON() as Record<string, unknown> | null
+    const body = route.request().postDataJSON() as { tokenGmail?: string } | null
     record('POST', '/users/auth/google/link', body)
     if (state.googleLinkFailure) {
       return fulfillError(route, state.googleLinkFailure.status, state.googleLinkFailure.message)
     }
+    const googleEmail = decodeTokenPayload(body?.tokenGmail)?.email ?? 'ana@uni.br'
+    if (googleEmail.toLowerCase() !== user.email.toLowerCase()) {
+      return fulfillError(route, 400, 'Use uma conta Google com o mesmo e-mail da sua conta EHS.')
+    }
     user.googleLinked = true
-    user.googleEmail = 'ana@gmail.com'
+    user.googleEmail = googleEmail
     state.googleLinked = true
     state.googleEmail = user.googleEmail
     await fulfill(route, null, 200, 'Conta Google vinculada com sucesso')
