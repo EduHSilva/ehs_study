@@ -508,9 +508,9 @@ nav { display: grid; gap: 4px; margin-top: 30px }
 .demo-note { margin: 0; text-align: center; color: var(--color-muted); font-size: 12px }
 .link-btn { border: 0; background: transparent; color: var(--color-muted); font-size: 13px; margin-top: 4px; cursor: pointer }
 .link-btn em { font-style: normal; color: var(--color-primary); font-weight: 600 }
-/* O botão do Google é um iframe: o slot reserva a altura para a página não pular quando ele carrega. */
+/* O botão do Google é um iframe com margens próprias de 10px; limitar o iframe a
+   100% corta as bordas laterais do botão. O slot reserva a altura para evitar pulo. */
 .google-slot { display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; max-width: 100%; min-height: 44px }
-.google-slot > div, .google-slot iframe { max-width: 100%; }
 .or-divider { display: flex; align-items: center; gap: 12px; color: var(--color-subtle); font-size: 12px }
 .or-divider:before, .or-divider:after { content: ''; flex: 1; height: 1px; background: var(--color-border) }
 .form-hint { margin: 0; font-size: 12px; color: var(--color-subtle); text-align: center }
