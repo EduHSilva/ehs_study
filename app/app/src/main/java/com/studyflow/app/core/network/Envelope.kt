@@ -2,6 +2,7 @@ package com.studyflow.app.core.network
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import java.io.IOException
 
 /** Resposta padrão da API: tudo chega embrulhado em `DefaultResponse`. */
 @Serializable
@@ -14,12 +15,13 @@ data class Envelope<T>(
 /** `DELETE` também devolve o envelope, mas com `data` vazio. */
 typealias EmptyEnvelope = Envelope<JsonElement?>
 
+// IOException evita que o OkHttp relance erros de interceptor em chamadas async e derrube o app.
 open class ApiException(
     override val message: String,
     val status: Int? = null,
     /** Código de erro opcional do backend (`data.code` ou `code` no corpo). */
     val code: String? = null,
-) : Exception(message)
+) : IOException(message)
 
 /**
  * 402 `PLAN_LIMIT_EXCEEDED`: a cota gratuita acabou e não há créditos. A ação não foi executada.

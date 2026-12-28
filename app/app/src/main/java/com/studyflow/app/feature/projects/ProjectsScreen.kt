@@ -84,6 +84,11 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit) {
         onOpenProject(id)
     }
 
+    // O ViewModel do destino é preservado ao voltar de detalhes; recarrega para refletir mudanças.
+    LaunchedEffect(Unit) {
+        if (!state.loading) vm.load(silent = true)
+    }
+
     if (showCreate) {
         AlertDialog(
             onDismissRequest = { resetCreateForm() },
