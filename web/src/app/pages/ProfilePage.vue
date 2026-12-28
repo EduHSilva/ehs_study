@@ -6,7 +6,7 @@ import CreditsPanel from '../components/CreditsPanel.vue'
 import { useGoogleIdentity } from '../composables/useGoogleIdentity'
 import { useI18n } from '../composables/useI18n'
 import type { AppPage } from '../composables/useNavigation'
-import { formatCpf } from '../features/auth/cpf'
+import { maskCpf } from '../features/auth/cpf'
 import { useAuth } from '../features/auth/useAuth'
 import { useGoogleAccount, useProfileUpdate } from '../features/auth/useAuth'
 
@@ -20,7 +20,7 @@ const name = ref(user.value?.name ?? '')
 const { pending, error, saved, updateProfile } = useProfileUpdate()
 const submit = () => { void updateProfile(name.value) }
 
-const cpf = computed(() => (user.value?.cpf ? formatCpf(user.value.cpf) : '—'))
+const cpf = computed(() => (user.value?.cpf ? maskCpf(user.value.cpf) : '—'))
 const googleStatus = computed(() => {
   if (!user.value?.googleLinked) return t('googleAccountNotLinked')
   if (user.value.googleEmail) return t('googleAccountLinkedEmail', { email: user.value.googleEmail })

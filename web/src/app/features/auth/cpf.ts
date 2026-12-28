@@ -25,6 +25,13 @@ export function formatCpf(value: string): string {
   return formatted
 }
 
+/** Mascara para exibição fora do admin: xxx.xxx.000-00. */
+export function maskCpf(value: string): string {
+  const digits = cpfDigits(value)
+  if (digits.length !== CPF_LENGTH) return '—'
+  return `xxx.xxx.${digits.slice(6, 9)}-${digits.slice(9, 11)}`
+}
+
 /**
  * Confere os dígitos verificadores do CPF. O backend continua sendo a fonte da verdade
  * (validação e unicidade); aqui evitamos só o envio de um número claramente inválido.

@@ -90,7 +90,7 @@ body {
 h1, h2, h3 { font-family: var(--font-heading); margin: 0 }
 button { font-family: var(--font-body) }
 ::selection { background: var(--color-primary-soft); color: var(--color-text) }
-:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px }
+:where(a, button, [role='button'], summary, [tabindex]):focus-visible { outline: 2px solid var(--color-primary) !important; outline-offset: 2px }
 
 .content::-webkit-scrollbar,
 .sidebar::-webkit-scrollbar,
