@@ -93,7 +93,7 @@ app/app/src/main/java/com/studyflow/app/
 │   └── repository/              # chamadas HTTP
 ├── domain/                      # regras puras (calendário, formatação, validação)
 ├── feature/<nome>/              # ViewModel + tela de cada feature
-├── navigation/                  # NavHost, drawer e bottom bar
+├── navigation/                  # NavHost, barra inferior e rotas
 └── di/AppContainer.kt           # injeção manual de dependências
 ```
 
@@ -103,8 +103,11 @@ app/app/src/main/java/com/studyflow/app/
 - **Portabilidade**: as regras de calendário (`domain/tasks/StudyCalendar.kt`), formatação de datas
   (`TaskFormat.kt`) e validação de formulários (`AuthValidation.kt`) são puras (sem Android) e
   cobertas por testes JVM.
-- **Navegação**: Navigation Compose com drawer + bottom bar. A tela de revisão existe e compila,
-  mas o item de menu está desabilitado com **EM BREVE**, igual ao web.
+- **Navegação**: Navigation Compose com barra inferior única de 5 abas (Início, Tarefas, Anotações,
+  Pomodoro e Mais). O hub "Mais" (`feature/more/MoreScreen.kt`) agrupa Projetos, Kanban,
+  Flashcards, Perfil, idioma/tema e sair; telas secundárias mantêm a barra inferior e ganham
+  botão de voltar na top bar. A tela de revisão existe e compila, mas ainda não está exposta na
+  navegação.
 
 ## Testes
 

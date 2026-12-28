@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,7 +95,7 @@ fun DashboardScreen(onNavigate: (String) -> Unit, onOpenNote: (String) -> Unit) 
             start = 20.dp,
             end = 20.dp,
             top = 8.dp,
-            bottom = 24.dp,
+            bottom = 28.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -126,7 +129,7 @@ fun DashboardScreen(onNavigate: (String) -> Unit, onOpenNote: (String) -> Unit) 
                 CardTitle(s["weeklyProgressTitle"])
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    ProgressRing(progress = state.progress)
+                    ProgressRing(progress = state.progress, size = 104.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             buildString {
@@ -285,18 +288,26 @@ fun DashboardScreen(onNavigate: (String) -> Unit, onOpenNote: (String) -> Unit) 
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         data.notes.forEach { note ->
-                            Box(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
                                     .clickable { onOpenNote(note.id) }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Text(
                                     note.title.ifBlank { s["untitledNote"] },
                                     style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                )
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = StudyFlowTheme.colors.subtle,
                                 )
                             }
                         }
@@ -314,9 +325,9 @@ private fun DashboardTaskRow(task: Task, today: String, saving: Boolean, onClick
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
             .clickable(enabled = !saving, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

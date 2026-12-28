@@ -68,7 +68,7 @@ fun PomodoroScreen() {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { Subtitle(s["timerSubtitle"]) }
@@ -154,20 +154,20 @@ fun PomodoroScreen() {
                     OutlinedButton(
                         onClick = vm::reset,
                         modifier = Modifier.weight(1f).height(42.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) { Text(s["reset"]) }
                     if (state.completed && state.mode != TimerMode.FOCUS) {
                         Button(
                             onClick = { vm.setMode(TimerMode.FOCUS) },
                             modifier = Modifier.weight(1f).height(42.dp),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) { Text(s["backToFocus"]) }
                     }
                     if (!state.completed) {
                         Button(
                             onClick = vm::toggleTimer,
                             modifier = Modifier.weight(1f).height(42.dp),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) { Text(if (state.running) s["pause"] else s["start"]) }
                     }
                     if (state.focusStarted && state.mode == TimerMode.FOCUS) {
@@ -175,7 +175,7 @@ fun PomodoroScreen() {
                             onClick = vm::finishSession,
                             enabled = !state.saving,
                             modifier = Modifier.weight(1.2f).height(42.dp),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) {
                             if (state.saving) {
                                 CircularProgressIndicator(
@@ -304,6 +304,7 @@ private fun NumberSettingField(
 ) {
     var text by rememberSaveable(label) { mutableStateOf(value.toString()) }
     OutlinedTextField(
+        shape = RoundedCornerShape(12.dp),
         value = text,
         onValueChange = { raw ->
             if (raw.length <= 3 && raw.all { it.isDigit() }) {

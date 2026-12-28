@@ -39,11 +39,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
@@ -103,8 +106,8 @@ fun ErrorBanner(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(StudyFlowTheme.colors.dangerSoft, RoundedCornerShape(8.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .background(StudyFlowTheme.colors.dangerSoft, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -124,7 +127,7 @@ fun ErrorBanner(
     }
 }
 
-fun Modifier.dashedRoundedBorder(color: Color, radius: Dp = 8.dp, strokeWidth: Dp = 1.dp): Modifier =
+fun Modifier.dashedRoundedBorder(color: Color, radius: Dp = 12.dp, strokeWidth: Dp = 1.dp): Modifier =
     drawBehind {
         drawRoundRect(
             color = color,
@@ -142,7 +145,7 @@ fun EmptyNote(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .dashedRoundedBorder(StudyFlowTheme.colors.borderStrong)
-            .padding(14.dp),
+            .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -163,8 +166,8 @@ fun Tag(
 ) {
     Box(
         modifier = modifier
-            .background(background, RoundedCornerShape(6.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .background(background, RoundedCornerShape(8.dp))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
     ) {
         Text(text, color = color, style = MaterialTheme.typography.labelSmall)
     }
@@ -209,12 +212,20 @@ fun InitialAvatar(
     modifier: Modifier = Modifier,
     background: Color? = null,
     contentColor: Color? = null,
+    contentDescription: String? = null,
 ) {
     val initials = rememberInitials(name)
     Box(
         modifier = modifier
             .size(size)
-            .background(background ?: MaterialTheme.colorScheme.primary, CircleShape),
+            .background(background ?: MaterialTheme.colorScheme.primary, CircleShape)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -265,19 +276,19 @@ fun SegmentedToggle(
 ) {
     Row(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(14.dp))
             .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(34.dp)
+                    .height(36.dp)
                     .background(
                         if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        RoundedCornerShape(8.dp),
+                        RoundedCornerShape(10.dp),
                     )
                     .selectable(selected = selected, onClick = { onSelect(index) }),
                 contentAlignment = Alignment.Center,
@@ -371,6 +382,18 @@ fun PickerField(
             },
         )
     }
+}
+
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text.uppercase(),
+        modifier = modifier.padding(start = 4.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = StudyFlowTheme.colors.subtle,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.8.sp,
+    )
 }
 
 @Composable

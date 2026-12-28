@@ -1,6 +1,8 @@
 package com.studyflow.app.core.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -8,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
  * Cores fora do esquema Material: sucesso/alerta/erro "soft", sidebar escura e textos sutis.
@@ -73,6 +76,7 @@ private val LightScheme = lightColorScheme(
     onPrimary = LightOnPrimary,
     primaryContainer = LightPrimarySoft,
     onPrimaryContainer = LightPrimaryStrong,
+    inversePrimary = DarkPrimary,
     secondary = LightSuccess,
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = LightSuccessSoft,
@@ -91,10 +95,19 @@ private val LightScheme = lightColorScheme(
     onSurface = LightText,
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightMuted,
-    outline = LightBorderStrong,
-    outlineVariant = LightBorder,
+    surfaceTint = LightPrimary,
     inverseSurface = LightSidebar,
     inverseOnSurface = Color(0xFFE9E5D9),
+    outline = LightBorderStrong,
+    outlineVariant = LightBorder,
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFFFFDF8),
+    surfaceDim = Color(0xFFE6E0D3),
+    surfaceContainerLowest = Color(0xFFFFFEFB),
+    surfaceContainerLow = Color(0xFFFBF8F1),
+    surfaceContainer = Color(0xFFF7F3EA),
+    surfaceContainerHigh = Color(0xFFF1ECE1),
+    surfaceContainerHighest = Color(0xFFEAE4D7),
 )
 
 private val DarkScheme = darkColorScheme(
@@ -102,6 +115,7 @@ private val DarkScheme = darkColorScheme(
     onPrimary = DarkOnPrimary,
     primaryContainer = DarkPrimarySoft,
     onPrimaryContainer = Color(0xFFCFE9DA),
+    inversePrimary = LightPrimary,
     secondary = DarkSuccess,
     onSecondary = Color(0xFF10231B),
     secondaryContainer = DarkSuccessSoft,
@@ -120,10 +134,27 @@ private val DarkScheme = darkColorScheme(
     onSurface = DarkText,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkMuted,
-    outline = DarkBorderStrong,
-    outlineVariant = DarkBorder,
+    surfaceTint = DarkPrimary,
     inverseSurface = DarkText,
     inverseOnSurface = DarkBackground,
+    outline = DarkBorderStrong,
+    outlineVariant = DarkBorder,
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF35362D),
+    surfaceDim = Color(0xFF16170F),
+    surfaceContainerLowest = Color(0xFF11120C),
+    surfaceContainerLow = Color(0xFF1A1B14),
+    surfaceContainer = Color(0xFF1E1F18),
+    surfaceContainerHigh = Color(0xFF25261E),
+    surfaceContainerHighest = Color(0xFF2D2E25),
+)
+
+private val StudyFlowShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(26.dp),
 )
 
 val LocalStudyFlowColors = staticCompositionLocalOf { LightExtended }
@@ -138,6 +169,7 @@ fun StudyFlowTheme(
         MaterialTheme(
             colorScheme = if (darkTheme) DarkScheme else LightScheme,
             typography = StudyFlowTypography,
+            shapes = StudyFlowShapes,
             content = content,
         )
     }

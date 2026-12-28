@@ -81,7 +81,7 @@ fun CreditsCard(
                         text = s["creditsAdminUnlimited"],
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(StudyFlowTheme.colors.primarySoft, RoundedCornerShape(8.dp))
+                            .background(StudyFlowTheme.colors.primarySoft, RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
@@ -131,7 +131,7 @@ fun CreditsCard(
                     Button(
                         onClick = onBuy,
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(s["creditsBuyOnSite"])
                     }

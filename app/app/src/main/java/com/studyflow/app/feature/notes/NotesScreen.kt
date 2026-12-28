@@ -287,6 +287,7 @@ fun NotesScreen() {
             title = { Text(if (renaming) s["renameFolder"] else s["newFolder"]) },
             text = {
                 OutlinedTextField(
+                    shape = RoundedCornerShape(12.dp),
                     value = folderName,
                     onValueChange = { folderName = it },
                     label = { Text(s["folderNameLabel"]) },
@@ -455,7 +456,7 @@ fun NotesScreen() {
         isRefreshing = state.refreshing,
         onRefresh = { vm.load(silent = true) },
         modifier = Modifier.fillMaxSize().imePadding(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { Subtitle(s["notesSubtitle"]) }
@@ -497,7 +498,7 @@ fun NotesScreen() {
                                     .fillMaxWidth()
                                     .background(
                                         if (selected) StudyFlowTheme.colors.primarySoft else androidx.compose.ui.graphics.Color.Transparent,
-                                        RoundedCornerShape(8.dp),
+                                        RoundedCornerShape(12.dp),
                                     )
                                     .clickable {
                                         scope.launch {
@@ -792,6 +793,7 @@ private fun NoteEditor(
             onToggleExpanded = onToggleExpanded,
         )
         OutlinedTextField(
+            shape = RoundedCornerShape(12.dp),
             value = title,
             onValueChange = onTitleChange,
             placeholder = { Text(s["selectNotePlaceholder"]) },
@@ -807,7 +809,7 @@ private fun NoteEditor(
             }
             Surface(
                 modifier = previewModifier,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.background,
                 border = BorderStroke(1.dp, colors.border),
             ) {
@@ -823,6 +825,7 @@ private fun NoteEditor(
                 Modifier.fillMaxWidth().heightIn(min = 220.dp)
             }
             OutlinedTextField(
+                shape = RoundedCornerShape(12.dp),
                 value = content,
                 onValueChange = onContentChange,
                 placeholder = { Text(s["contentPlaceholder"]) },
@@ -953,7 +956,7 @@ private fun EditorFooter(
             Button(
                 onClick = onSave,
                 enabled = canSave,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
                     when {

@@ -104,7 +104,7 @@ fun ProfileScreen() {
         isRefreshing = creditsState.refreshing,
         onRefresh = { creditsVm.refresh() },
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { Subtitle(s["profileSubtitle"]) }
@@ -145,6 +145,7 @@ fun ProfileScreen() {
                 FieldLabel(s["profileNameLabel"])
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
+                    shape = RoundedCornerShape(12.dp),
                     value = name,
                     onValueChange = { name = it },
                     placeholder = { Text(s["usernamePlaceholder"]) },
@@ -157,6 +158,7 @@ fun ProfileScreen() {
                 FieldLabel(s["profileEmailLabel"])
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
+                    shape = RoundedCornerShape(12.dp),
                     value = user?.email.orEmpty(),
                     onValueChange = {},
                     enabled = false,
@@ -168,6 +170,7 @@ fun ProfileScreen() {
                 FieldLabel(s["cpfLabel"])
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
+                    shape = RoundedCornerShape(12.dp),
                     value = cpfValue,
                     onValueChange = {},
                     enabled = false,
@@ -179,6 +182,7 @@ fun ProfileScreen() {
                 FieldLabel(s["profileIdLabel"])
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
+                    shape = RoundedCornerShape(12.dp),
                     value = user?.id.orEmpty(),
                     onValueChange = {},
                     enabled = false,
@@ -196,7 +200,7 @@ fun ProfileScreen() {
                         text = s["profileSaveSuccess"],
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(8.dp))
+                            .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = StudyFlowTheme.colors.success,
@@ -208,7 +212,7 @@ fun ProfileScreen() {
                     onClick = { vm.updateName(name) },
                     enabled = !state.pending,
                     modifier = Modifier.fillMaxWidth().height(44.dp),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                 ) {
                     if (state.pending) {
                         CircularProgressIndicator(
@@ -244,7 +248,7 @@ fun ProfileScreen() {
                         text = googleSuccess,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(8.dp))
+                            .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = StudyFlowTheme.colors.success,
@@ -257,7 +261,7 @@ fun ProfileScreen() {
                         onClick = { showUnlinkConfirm = true },
                         enabled = !state.googlePending,
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         if (state.googlePending) {
                             CircularProgressIndicator(
@@ -288,7 +292,7 @@ fun ProfileScreen() {
                             },
                             enabled = !state.googlePending,
                             modifier = Modifier.fillMaxWidth().height(44.dp),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) {
                             if (state.googlePending) {
                                 CircularProgressIndicator(

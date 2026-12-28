@@ -200,7 +200,7 @@ fun AuthScreen() {
                             switchMode(AuthMode.LOGIN)
                         },
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(s["loginNow"])
                     }
@@ -221,6 +221,7 @@ fun AuthScreen() {
                     if (mode == AuthMode.REGISTER) {
                         Spacer(Modifier.height(16.dp))
                         OutlinedTextField(
+                            shape = RoundedCornerShape(12.dp),
                             value = username,
                             onValueChange = { username = it },
                             label = { Text(s["usernameLabel"]) },
@@ -233,6 +234,7 @@ fun AuthScreen() {
 
                     Spacer(Modifier.height(14.dp))
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = if (mode == AuthMode.LOGIN) loginIdentifier else email,
                         onValueChange = { value ->
                             if (mode == AuthMode.LOGIN) {
@@ -262,6 +264,7 @@ fun AuthScreen() {
                     Spacer(Modifier.height(14.dp))
                     if (mode == AuthMode.REGISTER) {
                         OutlinedTextField(
+                            shape = RoundedCornerShape(12.dp),
                             value = cpf,
                             onValueChange = { cpf = Cpf.format(it) },
                             label = { Text(s["cpfLabel"]) },
@@ -276,6 +279,7 @@ fun AuthScreen() {
                         Spacer(Modifier.height(14.dp))
                     }
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = password,
                         onValueChange = { password = it },
                         label = { Text(s["passwordLabel"]) },
@@ -331,7 +335,7 @@ fun AuthScreen() {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(8.dp))
+                                    .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(12.dp))
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -367,7 +371,7 @@ fun AuthScreen() {
                                 },
                                 enabled = !state.registerPending,
                                 modifier = Modifier.fillMaxWidth().height(44.dp),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(12.dp),
                             ) {
                                 Text("G", fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.width(8.dp))
@@ -400,7 +404,7 @@ fun AuthScreen() {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(8.dp))
+                                .background(StudyFlowTheme.colors.successSoft, RoundedCornerShape(12.dp))
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -425,7 +429,7 @@ fun AuthScreen() {
                         onClick = submit,
                         enabled = !(if (mode == AuthMode.LOGIN) state.pending else state.registerPending),
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         if (if (mode == AuthMode.LOGIN) state.pending else state.registerPending) {
                             CircularProgressIndicator(
@@ -468,7 +472,7 @@ fun AuthScreen() {
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(44.dp),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) {
                             Text("G", fontWeight = FontWeight.Bold)
                             Spacer(Modifier.width(8.dp))
@@ -509,6 +513,7 @@ fun AuthScreen() {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(s.format("googleLinkRequiredPrompt", "email" to googleLinkEmail))
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = googleLinkPassword,
                         onValueChange = {
                             googleLinkPassword = it
@@ -575,7 +580,7 @@ fun BrandMark(dark: Boolean = false) {
     val badgeContent = if (dark) StudyFlowTheme.colors.sidebarOnAccent else MaterialTheme.colorScheme.onPrimary
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(12.dp),
             color = badgeColor,
             modifier = Modifier.size(32.dp),
         ) {

@@ -73,7 +73,7 @@ fun FlashcardsScreen() {
         isRefreshing = state.refreshing,
         onRefresh = { vm.load(silent = true) },
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { Subtitle(s["flashcardsAppSubtitle"]) }
@@ -114,7 +114,7 @@ fun FlashcardsScreen() {
                     Button(
                         onClick = vm::startStudy,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(s.format("flashcardsStudyCount", "count" to state.dueTotal))
                     }
@@ -180,7 +180,7 @@ private fun DeckRow(deck: FlashcardDeck, selected: Boolean, onClick: () -> Unit)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(background, RoundedCornerShape(10.dp))
+            .background(background, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -389,21 +389,21 @@ private fun StudyView(
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             }
             if (!state.revealed) {
-                Button(onClick = onReveal, shape = RoundedCornerShape(8.dp)) {
+                Button(onClick = onReveal, shape = RoundedCornerShape(12.dp)) {
                     Text(s["flashcardReveal"])
                 }
             } else {
                 OutlinedButton(
                     onClick = { onAnswer("again") },
                     enabled = !state.reviewing,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(s["flashcardAgain"])
                 }
                 Button(
                     onClick = { onAnswer("good") },
                     enabled = !state.reviewing,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(s["flashcardGood"])
                 }

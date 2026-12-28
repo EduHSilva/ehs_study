@@ -177,7 +177,7 @@ fun TasksScreen() {
                     .imePadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -196,6 +196,7 @@ fun TasksScreen() {
                     }
                 }
                 OutlinedTextField(
+                    shape = RoundedCornerShape(12.dp),
                     value = title,
                     onValueChange = { title = it },
                     label = { Text(s["taskTitleLabel"]) },
@@ -204,6 +205,7 @@ fun TasksScreen() {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
+                    shape = RoundedCornerShape(12.dp),
                     value = details,
                     onValueChange = { details = it.take(MAX_DETAILS_LENGTH) },
                     label = { Text(s["taskDetailsLabel"]) },
@@ -284,7 +286,7 @@ fun TasksScreen() {
                         onClick = vm::toggleForm,
                         enabled = !formBusy,
                         modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) { Text(s["cancelAction"]) }
                     Button(
                         onClick = {
@@ -301,7 +303,7 @@ fun TasksScreen() {
                         },
                         enabled = !formBusy,
                         modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         if (formBusy) {
                             CircularProgressIndicator(
@@ -390,8 +392,7 @@ fun TasksScreen() {
                     )
                     OutlinedButton(
                         onClick = vm::toggleStats,
-                        modifier = Modifier.height(48.dp),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) { Text(s["taskStatsToggle"]) }
                 }
             }
@@ -420,7 +421,7 @@ fun TasksScreen() {
                     if (state.items.isEmpty()) {
                         EmptyNote(s["noTasks"])
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             state.items.forEach { task ->
                                 TaskRow(
                                     task = task,
@@ -455,7 +456,7 @@ fun TasksScreen() {
                         OutlinedButton(
                             onClick = { vm.goToPage(state.page - 1) },
                             enabled = state.canGoPrev,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) { Text(s["prevPage"]) }
                         Text(
                             s.format("pageOf", "page" to state.page + 1, "total" to state.lastPage + 1),
@@ -465,7 +466,7 @@ fun TasksScreen() {
                         OutlinedButton(
                             onClick = { vm.goToPage(state.page + 1) },
                             enabled = state.canGoNext,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) { Text(s["nextPage"]) }
                     }
                 }
@@ -524,12 +525,12 @@ private fun WeekdayPicker(selected: List<Int>, onToggle: (Int) -> Unit) {
                         .height(38.dp)
                         .background(
                             if (active) StudyFlowTheme.colors.primarySoft else MaterialTheme.colorScheme.background,
-                            RoundedCornerShape(8.dp),
+                            RoundedCornerShape(12.dp),
                         )
                         .border(
                             1.dp,
                             if (active) MaterialTheme.colorScheme.primary else StudyFlowTheme.colors.border,
-                            RoundedCornerShape(8.dp),
+                            RoundedCornerShape(12.dp),
                         )
                         .clickable { onToggle(day) },
                     contentAlignment = Alignment.Center,
@@ -548,6 +549,7 @@ private fun WeekdayPicker(selected: List<Int>, onToggle: (Int) -> Unit) {
 @Composable
 private fun NumberField(label: String, value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
+        shape = RoundedCornerShape(12.dp),
         value = value,
         onValueChange = { text ->
             if (text.length <= 2 && text.all { it.isDigit() }) onChange(text)
@@ -802,8 +804,8 @@ private fun CalendarDayCell(
         modifier = modifier
             .padding(1.dp)
             .height(50.dp)
-            .background(background, RoundedCornerShape(8.dp))
-            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(8.dp))
+            .background(background, RoundedCornerShape(12.dp))
+            .border(if (selected) 2.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center,
@@ -880,14 +882,14 @@ private fun TaskRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp)),
+            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp)),
         verticalAlignment = Alignment.Top,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .clickable(enabled = enabled && !saving && !deleting, onClick = onToggle)
-                .padding(vertical = 6.dp),
+                .padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {

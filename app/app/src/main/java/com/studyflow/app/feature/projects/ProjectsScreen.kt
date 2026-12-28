@@ -96,6 +96,7 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = title,
                         onValueChange = { title = it },
                         label = { Text(s["projectTitleLabel"]) },
@@ -103,6 +104,7 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit) {
                         singleLine = true,
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = advisor,
                         onValueChange = { advisor = it },
                         label = { Text(s["projectAdvisorLabel"]) },
@@ -110,6 +112,7 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit) {
                         singleLine = true,
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = link,
                         onValueChange = { link = it.take(500) },
                         label = { Text(s["projectLinkLabel"]) },
@@ -117,6 +120,7 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit) {
                         singleLine = true,
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = modules,
                         onValueChange = { value -> modules = value.filter { it.isDigit() }.take(2) },
                         label = { Text(s["moduleCountLabel"]) },
@@ -159,7 +163,7 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit) {
         isRefreshing = state.refreshing,
         onRefresh = { vm.load(silent = true) },
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { Subtitle(s["projectsSubtitle"]) }
@@ -188,7 +192,7 @@ fun ProjectsScreen(onOpenProject: (String) -> Unit) {
                     action = {
                         Button(
                             onClick = { showCreate = true },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
@@ -223,7 +227,7 @@ private fun ProjectRow(project: Project, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

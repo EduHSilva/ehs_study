@@ -1,7 +1,7 @@
 package com.studyflow.app.feature.notes
 
 /**
- * Ponte entre a navegação global (drawer, barra inferior e voltar) e o editor de notas.
+ * Ponte entre a navegação global (barra inferior, abas e voltar) e o editor de notas.
  * A tela registra o handler enquanto está composta; `true` libera a saída.
  */
 object NotesLeaveGuard {

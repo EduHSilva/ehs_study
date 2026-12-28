@@ -121,7 +121,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                 onRetry = vm::load,
                 retryLabel = s["retry"],
             )
-            OutlinedButton(onClick = onBack, shape = RoundedCornerShape(8.dp)) { Text(s["goBack"]) }
+            OutlinedButton(onClick = onBack, shape = RoundedCornerShape(12.dp)) { Text(s["goBack"]) }
         }
         return
     }
@@ -133,6 +133,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = editProjectTitle,
                         onValueChange = { editProjectTitle = it },
                         label = { Text(s["projectTitleLabel"]) },
@@ -140,6 +141,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                         singleLine = true,
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = editProjectAdvisor,
                         onValueChange = { editProjectAdvisor = it },
                         label = { Text(s["projectAdvisorLabel"]) },
@@ -147,6 +149,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                         singleLine = true,
                     )
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = editProjectLink,
                         onValueChange = { editProjectLink = it.take(500) },
                         label = { Text(s["projectLinkLabel"]) },
@@ -197,6 +200,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = editTitle,
                         onValueChange = { editTitle = it },
                         label = { Text(s["versionTitleLabel"]) },
@@ -233,6 +237,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
             title = { Text(s["stageEditTitleAction"]) },
             text = {
                 OutlinedTextField(
+                    shape = RoundedCornerShape(12.dp),
                     value = stageTitleDraft,
                     onValueChange = { stageTitleDraft = it.take(200) },
                     label = { Text(s["stageTitleLabel"]) },
@@ -279,7 +284,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
         isRefreshing = state.refreshing,
         onRefresh = { vm.load(silent = true) },
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (state.errorKey != null) {
@@ -344,7 +349,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                             editProjectLink = details.project.link
                             editingProject = true
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
@@ -353,7 +358,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                     OutlinedButton(
                         onClick = vm::toggleProjectStatus,
                         enabled = !state.savingProject,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(
                             if (details.project.status == ProjectStatus.DONE) {
@@ -367,7 +372,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                     OutlinedButton(
                         onClick = { confirmingDelete = true },
                         enabled = !state.savingProject,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         Text(
                             s["deleteProjectAction"],
@@ -471,6 +476,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = newStageTitle,
                         onValueChange = { newStageTitle = it },
                         placeholder = { Text(s["stageTitlePlaceholder"]) },
@@ -483,7 +489,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                             newStageTitle = ""
                         },
                         enabled = !state.savingNewStage && newStageTitle.isNotBlank(),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                     ) {
                         if (state.savingNewStage) {
                             CircularProgressIndicator(
@@ -613,6 +619,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                 Spacer(Modifier.height(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
+                        shape = RoundedCornerShape(12.dp),
                         value = newVersionTitle,
                         onValueChange = { newVersionTitle = it },
                         label = { Text(s["versionTitleLabel"]) },
@@ -641,7 +648,7 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                             enabled = !state.savingNewVersion &&
                                 newVersionTitle.isNotBlank() &&
                                 newVersionDue != null,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                         ) {
                             if (state.savingNewVersion) {
                                 CircularProgressIndicator(
@@ -677,7 +684,7 @@ private fun StageSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background, RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
