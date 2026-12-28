@@ -21,6 +21,13 @@ object Cpf {
         return builder.toString()
     }
 
+    /** Mascara para exibição fora do admin: xxx.xxx.000-00. */
+    fun mask(value: String): String {
+        val digits = digits(value)
+        if (digits.length != LENGTH) return "—"
+        return "xxx.xxx.${digits.substring(6, 9)}-${digits.substring(9, 11)}"
+    }
+
     fun isValid(value: String): Boolean {
         val digits = digits(value)
         if (digits.length != LENGTH) return false

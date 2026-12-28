@@ -74,7 +74,7 @@ fun ProfileScreen() {
     val user = session?.user
     var name by rememberSaveable(user?.name) { mutableStateOf(user?.name.orEmpty()) }
     var showUnlinkConfirm by rememberSaveable { mutableStateOf(false) }
-    val cpfValue = user?.cpf?.takeIf { it.isNotBlank() }?.let { Cpf.format(it) } ?: "—"
+    val cpfValue = user?.cpf?.takeIf { it.isNotBlank() }?.let { Cpf.mask(it) } ?: "—"
     val googleLinked = user?.googleLinked == true
     val googleEmail = user?.googleEmail
     val googleStatus = when {
