@@ -76,12 +76,22 @@ const messages: Record<Locale, Messages> = {
 }
 const initial = localStorage.getItem('studyflow-locale') === 'en' ? 'en' : 'pt-BR'
 const locale = ref<Locale>(initial)
+function applyDocumentLocale(value: Locale) {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = value === 'en' ? 'en-US' : 'pt-BR'
+  }
+}
+applyDocumentLocale(locale.value)
 export function useI18n() {
   const t = (key: string, params?: Record<string, string | number>) => {
     const template = messages[locale.value][key] ?? key
     if (!params) return template
     return template.replace(/\{(\w+)\}/g, (match, token: string) => (token in params ? String(params[token]) : match))
   }
-  const toggleLocale = () => { locale.value = locale.value === 'pt-BR' ? 'en' : 'pt-BR'; localStorage.setItem('studyflow-locale', locale.value) }
+  const toggleLocale = () => {
+    locale.value = locale.value === 'pt-BR' ? 'en' : 'pt-BR'
+    applyDocumentLocale(locale.value)
+    localStorage.setItem('studyflow-locale', locale.value)
+  }
   return { locale: computed(() => locale.value), t, toggleLocale }
 }
