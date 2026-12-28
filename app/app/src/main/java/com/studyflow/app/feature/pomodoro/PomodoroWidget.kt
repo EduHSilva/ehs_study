@@ -3,13 +3,21 @@ package com.studyflow.app.feature.pomodoro
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -104,23 +112,45 @@ fun PomodoroWidget(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     }
     val canFinish = timer.mode == TimerMode.FOCUS && timer.started
 
+    val progress = if (timer.durationSeconds > 0) {
+        timer.remainingSeconds.toFloat() / timer.durationSeconds
+    } else {
+        0f
+    }
+    val accent = if (timer.completed) colors.success else MaterialTheme.colorScheme.primary
+
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, borderColor),
-        shadowElevation = 10.dp,
+        shadowElevation = 8.dp,
     ) {
         Row(
-            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.size(38.dp),
+                    strokeWidth = 3.dp,
+                    color = accent,
+                    trackColor = colors.border,
+                )
+                Icon(
+                    Icons.Filled.Timer,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .clickable(onClick = onOpen)
-                    .padding(vertical = 2.dp),
+                    .padding(start = 6.dp, top = 2.dp, bottom = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 Text(
@@ -143,11 +173,11 @@ fun PomodoroWidget(onOpen: () -> Unit, modifier: Modifier = Modifier) {
                 )
             }
             if (!timer.completed) {
-                TextButton(onClick = vm::toggle) {
-                    Text(
-                        if (timer.running) s["pause"] else s["start"],
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1,
+                IconButton(onClick = vm::toggle) {
+                    Icon(
+                        imageVector = if (timer.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (timer.running) s["pause"] else s["start"],
+                        tint = accent,
                     )
                 }
             }
@@ -160,12 +190,12 @@ fun PomodoroWidget(onOpen: () -> Unit, modifier: Modifier = Modifier) {
                     )
                 }
             }
-            Spacer(Modifier.width(2.dp))
-            TextButton(onClick = vm::dismiss) {
-                Text(
-                    "×",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = StudyFlowTheme.colors.subtle,
+            IconButton(onClick = vm::dismiss) {
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = s["dismissTimer"],
+                    tint = StudyFlowTheme.colors.subtle,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }

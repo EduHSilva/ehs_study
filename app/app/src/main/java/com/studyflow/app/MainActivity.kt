@@ -2,9 +2,11 @@ package com.studyflow.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.studyflow.app.core.i18n.LocalStrings
@@ -26,7 +28,17 @@ class MainActivity : ComponentActivity() {
             val theme by settings.theme.collectAsStateWithLifecycle()
             val language by settings.language.collectAsStateWithLifecycle()
 
-            StudyFlowTheme(darkTheme = theme == AppTheme.DARK) {
+            val dark = theme == AppTheme.DARK
+            LaunchedEffect(dark) {
+                val barStyle = if (dark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+            }
+
+            StudyFlowTheme(darkTheme = dark) {
                 CompositionLocalProvider(
                     LocalStrings provides Strings(language),
                     LocalAppSettings provides settings,
