@@ -80,6 +80,7 @@ import com.studyflow.app.core.ui.components.MarkdownPreview
 import com.studyflow.app.core.ui.components.RefreshableLazyColumn
 import com.studyflow.app.core.ui.components.Subtitle
 import com.studyflow.app.core.ui.theme.StudyFlowTheme
+import com.studyflow.app.data.model.NoteFolder
 import com.studyflow.app.domain.notes.MarkdownEdit
 import com.studyflow.app.domain.notes.NoteFormat
 import com.studyflow.app.domain.notes.NoteMarkdownEditor
@@ -111,6 +112,7 @@ fun NotesScreen() {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
     var folderDialog by rememberSaveable { mutableStateOf(false) }
+    var folderParentId by rememberSaveable { mutableStateOf<String?>(null) }
     var folderName by rememberSaveable { mutableStateOf("") }
     var renamingFolder by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDeleteFolder by rememberSaveable { mutableStateOf(false) }
@@ -231,6 +233,18 @@ fun NotesScreen() {
         return success
     }
 
+    fun chooseFolder(folder: NoteFolder) {
+        scope.launch {
+            if (folder.id == state.selectedFolderId) return@launch
+            if (!askUnsaved()) return@launch
+            creatingNote = false
+            val note = folder.notes.firstOrNull()
+            title = note?.title.orEmpty()
+            content = TextFieldValue(note?.content.orEmpty())
+            vm.selectFolder(folder.id)
+        }
+    }
+
     val folderTitle = state.selectedFolder?.name ?: s["folderNotesTitle"]
     val footer = state.errorKey?.let { s[it] }
         ?: state.savedMessageKey?.let { s[it] }
@@ -279,12 +293,20 @@ fun NotesScreen() {
 
     if (folderDialog || renamingFolder != null) {
         val renaming = renamingFolder != null
+        val creatingSubfolder = !renaming && folderParentId != null
         AlertDialog(
             onDismissRequest = {
                 folderDialog = false
+                folderParentId = null
                 renamingFolder = null
             },
-            title = { Text(if (renaming) s["renameFolder"] else s["newFolder"]) },
+            title = {
+                Text(
+                    if (renaming) s["renameFolder"]
+                    else if (creatingSubfolder) s["newSubfolder"]
+                    else s["newFolder"],
+                )
+            },
             text = {
                 OutlinedTextField(
                     shape = RoundedCornerShape(12.dp),
@@ -300,9 +322,10 @@ fun NotesScreen() {
                         if (renaming) {
                             renamingFolder?.let { vm.renameFolder(it, folderName) }
                         } else {
-                            vm.addFolder(folderName)
+                            vm.addFolder(folderName, folderParentId)
                         }
                         folderDialog = false
+                        folderParentId = null
                         renamingFolder = null
                         folderName = ""
                     },
@@ -312,6 +335,7 @@ fun NotesScreen() {
                 TextButton(
                     onClick = {
                         folderDialog = false
+                        folderParentId = null
                         renamingFolder = null
                         folderName = ""
                     },
@@ -360,7 +384,7 @@ fun NotesScreen() {
 
     if (movingNote) {
         val note = state.selectedNote
-        val targets = state.folders.filter { it.id != state.selectedFolderId }
+        val targets = state.folders.flattenFolders().filter { it.id != state.selectedFolderId }
         AlertDialog(
             onDismissRequest = { movingNote = false },
             title = { Text(s["moveNoteAction"]) },
@@ -370,12 +394,14 @@ fun NotesScreen() {
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         targets.forEach { folder ->
+                            val parentName = state.folders.findFolderById(folder.parentId)?.name
+                            val label = if (parentName != null) "$parentName / ${folder.name}" else folder.name
                             TextButton(
                                 onClick = {
                                     note?.let { vm.moveNote(it.id, folder.id) }
                                     movingNote = false
                                 },
-                            ) { Text(folder.name) }
+                            ) { Text(label) }
                         }
                     }
                 }
@@ -479,6 +505,7 @@ fun NotesScreen() {
                         IconButton(
                             onClick = {
                                 folderName = ""
+                                folderParentId = null
                                 folderDialog = true
                             },
                         ) {
@@ -492,77 +519,32 @@ fun NotesScreen() {
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         state.folders.forEach { folder ->
-                            val selected = folder.id == state.selectedFolderId
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        if (selected) StudyFlowTheme.colors.primarySoft else androidx.compose.ui.graphics.Color.Transparent,
-                                        RoundedCornerShape(12.dp),
-                                    )
-                                    .clickable {
-                                        scope.launch {
-                                            if (folder.id == state.selectedFolderId) return@launch
-                                            if (!askUnsaved()) return@launch
-                                            creatingNote = false
-                                            val target = state.folders.firstOrNull { it.id == folder.id }
-                                            val note = target?.notes?.firstOrNull()
-                                            title = note?.title.orEmpty()
-                                            content = TextFieldValue(note?.content.orEmpty())
-                                            vm.selectFolder(folder.id)
-                                        }
-                                    }
-                                    .padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Folder,
-                                    contentDescription = null,
-                                    tint = if (selected) MaterialTheme.colorScheme.primary else StudyFlowTheme.colors.subtle,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                                Text(
-                                    folder.name,
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                if (folder.notes.isNotEmpty()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .background(
-                                                if (selected) MaterialTheme.colorScheme.surface
-                                                else MaterialTheme.colorScheme.background,
-                                                RoundedCornerShape(999.dp),
-                                            )
-                                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                                    ) {
-                                        Text(
-                                            folder.notes.size.toString(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (selected) MaterialTheme.colorScheme.primary
-                                            else StudyFlowTheme.colors.subtle,
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        renamingFolder = folder.id
-                                        folderName = folder.name
+                            FolderRow(
+                                folder = folder,
+                                selected = folder.id == state.selectedFolderId,
+                                indented = false,
+                                onSelect = { chooseFolder(folder) },
+                                onRename = {
+                                    renamingFolder = folder.id
+                                    folderName = folder.name
+                                },
+                                onAddSubfolder = {
+                                    folderName = ""
+                                    folderParentId = folder.id
+                                    folderDialog = true
+                                },
+                            )
+                            folder.subfolders.forEach { subfolder ->
+                                FolderRow(
+                                    folder = subfolder,
+                                    selected = subfolder.id == state.selectedFolderId,
+                                    indented = true,
+                                    onSelect = { chooseFolder(subfolder) },
+                                    onRename = {
+                                        renamingFolder = subfolder.id
+                                        folderName = subfolder.name
                                     },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Edit,
-                                        contentDescription = s["renameFolder"],
-                                        modifier = Modifier.size(15.dp),
-                                        tint = StudyFlowTheme.colors.subtle,
-                                    )
-                                }
+                                )
                             }
                         }
                     }
@@ -698,6 +680,86 @@ fun NotesScreen() {
                     else -> EmptyNote(s["noNotesInFolder"])
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FolderRow(
+    folder: NoteFolder,
+    selected: Boolean,
+    indented: Boolean,
+    onSelect: () -> Unit,
+    onRename: () -> Unit,
+    onAddSubfolder: (() -> Unit)? = null,
+) {
+    val s = LocalStrings.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (selected) StudyFlowTheme.colors.primarySoft else androidx.compose.ui.graphics.Color.Transparent,
+                RoundedCornerShape(12.dp),
+            )
+            .clickable(onClick = onSelect)
+            .padding(start = if (indented) 28.dp else 10.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            Icons.Filled.Folder,
+            contentDescription = null,
+            tint = if (selected) MaterialTheme.colorScheme.primary else StudyFlowTheme.colors.subtle,
+            modifier = Modifier.size(if (indented) 15.dp else 17.dp),
+        )
+        Text(
+            folder.name,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (folder.notes.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
+                        RoundedCornerShape(999.dp),
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    folder.notes.size.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (selected) MaterialTheme.colorScheme.primary else StudyFlowTheme.colors.subtle,
+                )
+            }
+        }
+        if (onAddSubfolder != null) {
+            IconButton(
+                onClick = onAddSubfolder,
+                modifier = Modifier.size(30.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = s["newSubfolder"],
+                    modifier = Modifier.size(15.dp),
+                    tint = StudyFlowTheme.colors.subtle,
+                )
+            }
+        }
+        IconButton(
+            onClick = onRename,
+            modifier = Modifier.size(32.dp),
+        ) {
+            Icon(
+                Icons.Filled.Edit,
+                contentDescription = s["renameFolder"],
+                modifier = Modifier.size(15.dp),
+                tint = StudyFlowTheme.colors.subtle,
+            )
         }
     }
 }

@@ -10,7 +10,32 @@ export interface Note {
 export interface Folder {
   id: string
   name: string
+  parentId?: string | null
   notes: Note[]
+  subfolders?: Folder[]
+}
+
+function flattenMockFolders(folders: Folder[]): Folder[] {
+  return folders.flatMap(folder => [folder, ...flattenMockFolders(folder.subfolders ?? [])])
+}
+
+function findMockFolder(folders: Folder[], id: string | null | undefined): Folder | undefined {
+  if (!id) return undefined
+  for (const folder of folders) {
+    if (folder.id === id) return folder
+    const nested = findMockFolder(folder.subfolders ?? [], id)
+    if (nested) return nested
+  }
+  return undefined
+}
+
+function removeMockFolder(folders: Folder[], id: string): boolean {
+  const index = folders.findIndex(folder => folder.id === id)
+  if (index >= 0) {
+    folders.splice(index, 1)
+    return true
+  }
+  return folders.some(folder => removeMockFolder(folder.subfolders ?? [], id))
 }
 
 export interface DashboardPayload {
@@ -901,34 +926,42 @@ export async function mockApi(page: Page, state: MockState) {
     }
 
     if (path === '/study/notes/folders' && method === 'POST') {
-      const body = request.postDataJSON() as { name: string }
+      const body = request.postDataJSON() as { name: string; parentId?: string | null }
+      const parent = findMockFolder(state.folders, body.parentId)
       const folder: Folder = {
         id: `folder-${state.nextFolderId ?? 10}`,
         name: body.name,
-        notes: []
+        parentId: parent?.id ?? null,
+        notes: [],
+        subfolders: []
       }
       state.nextFolderId = (state.nextFolderId ?? 10) + 1
-      state.folders.push(folder)
+      if (parent) {
+        parent.subfolders = parent.subfolders ?? []
+        parent.subfolders.push(folder)
+      } else {
+        state.folders.push(folder)
+      }
       return fulfill(route, folder)
     }
 
     if (path.startsWith('/study/notes/folders/') && method === 'PUT') {
       const id = path.split('/').pop()
       const body = request.postDataJSON() as { name: string }
-      const folder = state.folders.find(item => item.id === id)
+      const folder = findMockFolder(state.folders, id)
       if (folder) folder.name = body.name
       return fulfill(route, folder ?? null)
     }
 
     if (path.startsWith('/study/notes/folders/') && method === 'DELETE') {
       const id = path.split('/').pop()
-      state.folders.splice(0, state.folders.length, ...state.folders.filter(folder => folder.id !== id))
+      if (id) removeMockFolder(state.folders, id)
       return fulfill(route, null)
     }
 
     if (path.startsWith('/study/notes/') && method === 'POST') {
       const folderId = path.split('/').pop()
-      const folder = state.folders.find(item => item.id === folderId)
+      const folder = findMockFolder(state.folders, folderId)
       if (!folder) return fulfill(route, null, 404)
       const body = request.postDataJSON() as { title: string; content: string }
       const note: Note = {
@@ -945,16 +978,15 @@ export async function mockApi(page: Page, state: MockState) {
     if (path.startsWith('/study/notes/') && method === 'PUT') {
       const id = path.split('/').pop()
       const body = request.postDataJSON() as { title: string; content: string; folderId?: string }
-      const note = state.folders.flatMap(folder => folder.notes).find(item => item.id === id)
-      if (note) {
+      const source = flattenMockFolders(state.folders).find(folder => folder.notes.some(item => item.id === id))
+      const note = source?.notes.find(item => item.id === id)
+      if (source && note) {
         note.title = body.title
         note.content = body.content
         if (body.folderId && body.folderId !== note.folderId) {
-          const target = state.folders.find(folder => folder.id === body.folderId)
+          const target = findMockFolder(state.folders, body.folderId)
           if (target) {
-            state.folders.forEach(folder => {
-              folder.notes.splice(0, folder.notes.length, ...folder.notes.filter(item => item.id !== id))
-            })
+            source.notes = source.notes.filter(item => item.id !== id)
             note.folderId = target.id
             target.notes.push(note)
           }
@@ -965,7 +997,7 @@ export async function mockApi(page: Page, state: MockState) {
 
     if (path.startsWith('/study/notes/') && method === 'DELETE') {
       const id = path.split('/').pop()
-      state.folders.forEach(folder => {
+      flattenMockFolders(state.folders).forEach(folder => {
         folder.notes.splice(0, folder.notes.length, ...folder.notes.filter(note => note.id !== id))
       })
       return fulfill(route, null)

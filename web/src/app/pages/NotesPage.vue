@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import PageSkeleton from '../components/PageSkeleton.vue'
 import ThemeToggle from '../components/ThemeToggle.vue'; import LanguageToggle from '../components/LanguageToggle.vue'; import { useI18n } from '../composables/useI18n'; import type { AppPage } from '../composables/useNavigation'
 import { useNotes } from '../features/notes/useNotes'
+import { folderRows } from '../features/notes/folderTree'
 import { plainNoteText } from '../features/notes/noteMarkdown'
 import { useNoteEditor } from '../features/notes/useNoteEditor'
 import { setNavigationGuard } from '../composables/useNavigation'
@@ -15,6 +16,8 @@ const saved = ref(t('savedEarlier')); const title = ref(''); const content = ref
 const editingFolderId = ref<string | null>(null); const folderName = ref('')
 const creatingNote = ref(false)
 const { textarea, previewing, expanded, previewHtml, wrapSelection, prefixLines, heading, onContentKeydown, togglePreview, toggleExpanded } = useNoteEditor(content)
+
+const folderList = computed(() => folderRows(folders.value))
 
 const notePreview = (value: string) => {
   const text = plainNoteText(value).replace(/\s+/g, ' ')
@@ -154,11 +157,11 @@ const dropNoteOnFolder = async (folderId: string) => {
     <PageSkeleton v-if="loading" layout="split" :label="t('notesLoading')" />
     <div v-else class="notes-layout">
       <article class="card folder-card">
-        <div class="card-title"><h2>{{ t('foldersTitle') }}</h2><button class="link" @click="addFolder">＋</button></div>
+        <div class="card-title"><h2>{{ t('foldersTitle') }}</h2><button class="link" @click="addFolder()">＋</button></div>
         <p v-if="!folders.length && !error" class="empty-note">{{ t('noFolders') }}</p>
-        <div v-for="folder in folders" :key="folder.id" class="folder-row">
-          <form v-if="editingFolderId===folder.id" class="folder-rename" @submit.prevent="saveFolderName(folder.id)"><input v-model="folderName" aria-label="Nome da pasta" maxlength="100"/><button class="link" type="submit">Salvar</button><button class="link" type="button" @click="editingFolderId=null">Cancelar</button></form>
-          <template v-else><button class="folder" :class="{selected:folder.id===selectedFolderId, 'drop-target': draggingNoteId !== null && folder.id !== selectedFolderId}" @click="chooseFolder(folder.id)" @dragover.prevent @drop.prevent="dropNoteOnFolder(folder.id)"><svg class="folder-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l1.6 1.8h7.8a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg><span class="folder-name">{{folder.name}}</span><small v-if="folder.notes.length" class="folder-count">{{ folder.notes.length }}</small></button><button class="link rename-folder" aria-label="Renomear pasta" @click="beginRename(folder)">✎</button></template>
+        <div v-for="row in folderList" :key="row.folder.id" class="folder-row" :class="{sub: row.depth > 0}">
+          <form v-if="editingFolderId===row.folder.id" class="folder-rename" @submit.prevent="saveFolderName(row.folder.id)"><input v-model="folderName" :aria-label="t('folderNameLabel')" maxlength="100"/><button class="link" type="submit">Salvar</button><button class="link" type="button" @click="editingFolderId=null">Cancelar</button></form>
+          <template v-else><button class="folder" :class="{selected:row.folder.id===selectedFolderId, 'drop-target': draggingNoteId !== null && row.folder.id !== selectedFolderId}" @click="chooseFolder(row.folder.id)" @dragover.prevent @drop.prevent="dropNoteOnFolder(row.folder.id)"><svg class="folder-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l1.6 1.8h7.8a2 2 0 0 1 2 2v7.2a2 2 0 0 1-2 2H5.5a2 2 0 0 1-2-2z"/></svg><span class="folder-name">{{row.folder.name}}</span><small v-if="row.folder.notes.length" class="folder-count">{{ row.folder.notes.length }}</small></button><button v-if="row.depth === 0" class="link add-subfolder" :aria-label="t('newSubfolder')" :title="t('newSubfolder')" @click="addFolder(row.folder.id)">＋</button><button class="link rename-folder" :aria-label="t('renameFolder')" @click="beginRename(row.folder)">✎</button></template>
         </div>
         <button v-if="selectedFolderId" class="link danger folder-delete" @click="removeFolder(selectedFolderId)">{{ t('deleteFolderAction') }}</button>
       </article>
@@ -215,6 +218,8 @@ const dropNoteOnFolder = async (folderId: string) => {
 <style scoped>
 .folder-delete{margin-top:12px;padding:4px}
 .folder-row{display:flex;align-items:center;gap:4px}
+.folder-row.sub{padding-left:16px}
+.add-subfolder{padding:4px 6px;font-size:13px}
 .folder-row>.folder{flex:1;display:flex;align-items:center;gap:8px}
 .folder-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .folder-count{flex:none;padding:2px 8px;border-radius:999px;background:var(--color-bg);color:var(--color-muted);font-size:11px;font-weight:600}

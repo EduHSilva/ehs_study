@@ -13,6 +13,47 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+internal fun List<NoteFolder>.findFolderById(id: String?): NoteFolder? {
+    if (id == null) return null
+    for (folder in this) {
+        if (folder.id == id) return folder
+        folder.subfolders.findFolderById(id)?.let { return it }
+    }
+    return null
+}
+
+internal fun List<NoteFolder>.flattenFolders(): List<NoteFolder> =
+    flatMap { listOf(it) + it.subfolders.flattenFolders() }
+
+internal fun List<NoteFolder>.folderByNoteId(noteId: String): NoteFolder? {
+    for (folder in this) {
+        if (folder.notes.any { it.id == noteId }) return folder
+        folder.subfolders.folderByNoteId(noteId)?.let { return it }
+    }
+    return null
+}
+
+internal fun List<NoteFolder>.mapFolder(id: String, transform: (NoteFolder) -> NoteFolder): List<NoteFolder> =
+    map { folder ->
+        if (folder.id == id) {
+            transform(folder)
+        } else {
+            folder.copy(subfolders = folder.subfolders.mapFolder(id, transform))
+        }
+    }
+
+internal fun List<NoteFolder>.removeFolderById(id: String): List<NoteFolder> =
+    filterNot { it.id == id }.map { it.copy(subfolders = it.subfolders.removeFolderById(id)) }
+
+internal fun List<NoteFolder>.replaceNote(note: Note): List<NoteFolder> =
+    map { folder ->
+        if (folder.id == note.folderId) {
+            folder.copy(notes = folder.notes.map { if (it.id == note.id) note else it })
+        } else {
+            folder.copy(subfolders = folder.subfolders.replaceNote(note))
+        }
+    }
+
 data class NotesUiState(
     val folders: List<NoteFolder> = emptyList(),
     val selectedFolderId: String? = null,
@@ -24,7 +65,7 @@ data class NotesUiState(
     val savedMessageKey: String? = null,
 ) {
     val selectedFolder: NoteFolder?
-        get() = folders.firstOrNull { it.id == selectedFolderId }
+        get() = folders.findFolderById(selectedFolderId)
 
     val folderNotes: List<Note>
         get() = selectedFolder?.notes.orEmpty()
@@ -56,9 +97,9 @@ class NotesViewModel(
                 val folders = notesRepository.getFolders()
                 _state.update { current ->
                     // Mantém a seleção atual quando ela ainda existe após a recarga.
-                    val folderId = current.selectedFolderId?.takeIf { id -> folders.any { it.id == id } }
+                    val folderId = current.selectedFolderId?.takeIf { id -> folders.findFolderById(id) != null }
                         ?: folders.firstOrNull()?.id
-                    val folder = folders.firstOrNull { it.id == folderId }
+                    val folder = folders.findFolderById(folderId)
                     val noteId = current.selectedNoteId?.takeIf { id -> folder?.notes?.any { it.id == id } == true }
                         ?: folder?.notes?.firstOrNull()?.id
                     current.copy(
@@ -81,7 +122,7 @@ class NotesViewModel(
 
     fun selectFolder(id: String) {
         _state.update { current ->
-            val folder = current.folders.firstOrNull { it.id == id }
+            val folder = current.folders.findFolderById(id)
             current.copy(
                 selectedFolderId = id,
                 selectedNoteId = folder?.notes?.firstOrNull()?.id,
@@ -96,8 +137,7 @@ class NotesViewModel(
 
     /** Seleciona a pasta e a nota pedidas por outra tela; false quando a nota não existe mais. */
     fun openNote(id: String): Boolean {
-        val folder = _state.value.folders.firstOrNull { candidate -> candidate.notes.any { it.id == id } }
-            ?: return false
+        val folder = _state.value.folders.folderByNoteId(id) ?: return false
         _state.update { it.copy(selectedFolderId = folder.id, selectedNoteId = id, savedMessageKey = null) }
         return true
     }
@@ -108,7 +148,8 @@ class NotesViewModel(
         _state.update { it.copy(saving = true, errorKey = null, savedMessageKey = null) }
         return try {
             val saved = notesRepository.saveNote(note.id, title, content)
-            replaceNote(saved.copy(folderId = note.folderId))
+            val merged = saved.copy(folderId = note.folderId)
+            _state.update { current -> current.copy(folders = current.folders.replaceNote(merged)) }
             _state.update { it.copy(savedMessageKey = "savedNow") }
             true
         } catch (e: CancellationException) {
@@ -134,9 +175,7 @@ class NotesViewModel(
             val note = notesRepository.createNote(folder.id, trimmed, content)
             _state.update { current ->
                 current.copy(
-                    folders = current.folders.map {
-                        if (it.id == folder.id) it.copy(notes = it.notes + note) else it
-                    },
+                    folders = current.folders.mapFolder(folder.id) { it.copy(notes = it.notes + note) },
                     selectedNoteId = note.id,
                     savedMessageKey = "savedNow",
                 )
@@ -155,22 +194,25 @@ class NotesViewModel(
     fun moveNote(noteId: String, targetFolderId: String) {
         val current = _state.value
         if (current.saving) return
-        val source = current.folders.firstOrNull { folder -> folder.notes.any { it.id == noteId } } ?: return
+        val source = current.folders.flattenFolders().firstOrNull { folder ->
+            folder.notes.any { it.id == noteId }
+        } ?: return
         val note = source.notes.firstOrNull { it.id == noteId } ?: return
         if (source.id == targetFolderId) return
         viewModelScope.launch {
             _state.update { it.copy(saving = true, errorKey = null, savedMessageKey = null) }
             try {
                 notesRepository.saveNote(note.id, note.title, note.content, targetFolderId)
+                val moved = note.copy(folderId = targetFolderId)
                 _state.update { state ->
+                    val withoutNote = state.folders.mapFolder(source.id) { folder ->
+                        folder.copy(notes = folder.notes.filterNot { it.id == note.id })
+                    }
+                    val withNote = withoutNote.mapFolder(targetFolderId) { folder ->
+                        folder.copy(notes = folder.notes + moved)
+                    }
                     state.copy(
-                        folders = state.folders.map { folder ->
-                            when (folder.id) {
-                                source.id -> folder.copy(notes = folder.notes.filterNot { it.id == note.id })
-                                targetFolderId -> folder.copy(notes = folder.notes + note)
-                                else -> folder
-                            }
-                        },
+                        folders = withNote,
                         selectedFolderId = targetFolderId,
                         selectedNoteId = note.id,
                         savedMessageKey = "savedNow",
@@ -195,10 +237,10 @@ class NotesViewModel(
             try {
                 notesRepository.deleteNote(note.id)
                 _state.update { state ->
-                    val updatedFolder = folder.copy(notes = folder.notes.filterNot { it.id == note.id })
+                    val remaining = folder.notes.filterNot { it.id == note.id }
                     state.copy(
-                        folders = state.folders.map { if (it.id == folder.id) updatedFolder else it },
-                        selectedNoteId = updatedFolder.notes.firstOrNull()?.id,
+                        folders = state.folders.mapFolder(folder.id) { it.copy(notes = remaining) },
+                        selectedNoteId = remaining.firstOrNull()?.id,
                     )
                 }
             } catch (e: CancellationException) {
@@ -209,17 +251,27 @@ class NotesViewModel(
         }
     }
 
-    fun addFolder(name: String? = null) {
+    fun addFolder(name: String? = null, parentId: String? = null) {
+        val parent = parentId?.let { _state.value.folders.findFolderById(it) }
+        if (parentId != null && (parent == null || parent.parentId != null)) return
         val trimmed = name?.trim().orEmpty()
         val folderName = trimmed.ifEmpty {
-            "${settings.strings()["newFolder"]} ${_state.value.folders.size + 1}"
+            if (parentId != null) {
+                "${settings.strings()["newSubfolder"]} ${(parent?.subfolders?.size ?: 0) + 1}"
+            } else {
+                "${settings.strings()["newFolder"]} ${_state.value.folders.size + 1}"
+            }
         }
         viewModelScope.launch {
             _state.update { it.copy(errorKey = null) }
             try {
-                val folder = notesRepository.createFolder(folderName)
+                val folder = notesRepository.createFolder(folderName, parentId)
                 _state.update { current ->
-                    val folders = current.folders + folder
+                    val folders = if (parentId != null) {
+                        current.folders.mapFolder(parentId) { it.copy(subfolders = it.subfolders + folder) }
+                    } else {
+                        current.folders + folder
+                    }
                     current.copy(
                         folders = folders,
                         selectedFolderId = folder.id,
@@ -237,23 +289,14 @@ class NotesViewModel(
     fun renameFolder(id: String, name: String): Boolean {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return false
-        val folder = _state.value.folders.firstOrNull { it.id == id } ?: return false
+        if (_state.value.folders.findFolderById(id) == null) return false
         viewModelScope.launch {
             _state.update { it.copy(errorKey = null) }
             try {
                 val renamed = notesRepository.renameFolder(id, trimmed)
                 _state.update { current ->
                     current.copy(
-                        folders = current.folders.map {
-                            if (it.id == id) {
-                                it.copy(
-                                    name = renamed.name,
-                                    notes = if (renamed.notes.isEmpty()) folder.notes else renamed.notes,
-                                )
-                            } else {
-                                it
-                            }
-                        },
+                        folders = current.folders.mapFolder(id) { it.copy(name = renamed.name) },
                     )
                 }
             } catch (e: CancellationException) {
@@ -267,17 +310,18 @@ class NotesViewModel(
 
     fun deleteSelectedFolder() {
         val folder = _state.value.selectedFolder ?: return
+        val parentId = folder.parentId
         viewModelScope.launch {
             _state.update { it.copy(errorKey = null) }
             try {
                 notesRepository.deleteFolder(folder.id)
                 _state.update { current ->
-                    val folders = current.folders.filterNot { it.id == folder.id }
-                    val first = folders.firstOrNull()
+                    val folders = current.folders.removeFolderById(folder.id)
+                    val fallback = folders.findFolderById(parentId) ?: folders.firstOrNull()
                     current.copy(
                         folders = folders,
-                        selectedFolderId = first?.id,
-                        selectedNoteId = first?.notes?.firstOrNull()?.id,
+                        selectedFolderId = fallback?.id,
+                        selectedNoteId = fallback?.notes?.firstOrNull()?.id,
                     )
                 }
             } catch (e: CancellationException) {
@@ -290,19 +334,5 @@ class NotesViewModel(
 
     fun clearError() {
         _state.update { it.copy(errorKey = null) }
-    }
-
-    private fun replaceNote(note: Note) {
-        _state.update { current ->
-            current.copy(
-                folders = current.folders.map { folder ->
-                    if (folder.id == note.folderId) {
-                        folder.copy(notes = folder.notes.map { if (it.id == note.id) note else it })
-                    } else {
-                        folder
-                    }
-                },
-            )
-        }
     }
 }

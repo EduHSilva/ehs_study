@@ -123,7 +123,9 @@ object Mappers {
     fun folder(dto: FolderDto): NoteFolder = NoteFolder(
         id = dto.id,
         name = dto.name.orEmpty(),
+        parentId = dto.parentId,
         notes = dto.notes.orEmpty().map { note(it, dto.id) },
+        subfolders = dto.subfolders.orEmpty().map { folder(it) },
     )
 
     fun project(dto: ProjectDto): Project = Project(

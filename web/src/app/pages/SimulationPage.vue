@@ -7,6 +7,7 @@ import CreditsPanel from '../components/CreditsPanel.vue'
 import { useI18n } from '../composables/useI18n'
 import type { AppPage } from '../composables/useNavigation'
 import { useNotes } from '../features/notes/useNotes'
+import { folderRows } from '../features/notes/folderTree'
 import { useSimulation } from '../features/simulations/useSimulation'
 import type { SimulationSummary } from '../features/simulations/types'
 
@@ -46,7 +47,8 @@ onMounted(() => {
   void loadHistory()
 })
 
-const allNotes = computed(() => folders.value.flatMap(f => f.notes.map(n => ({ ...n, folderName: f.name }))))
+const folderList = computed(() => folderRows(folders.value))
+const allNotes = computed(() => folderList.value.flatMap(({ folder, parentName }) => folder.notes.map(n => ({ ...n, folderName: parentName ? `${parentName} / ${folder.name}` : folder.name }))))
 
 const toggleFolder = (id: string) => {
   selectedFolderIds.value = selectedFolderIds.value.includes(id)
@@ -135,10 +137,10 @@ const confirmDelete = async (id: string) => {
 
         <h3 class="subhead">{{ t('foldersTitle') }}</h3>
         <p v-if="!folders.length" class="empty-note">{{ t('noFolders') }}</p>
-        <label v-for="folder in folders" :key="folder.id" class="pick-row">
-          <input type="checkbox" :checked="selectedFolderIds.includes(folder.id)" @change="toggleFolder(folder.id)" />
-          <span>{{ folder.name }}</span>
-          <small class="muted">{{ folder.notes.length }}</small>
+        <label v-for="row in folderList" :key="row.folder.id" class="pick-row" :class="{ sub: row.depth > 0 }">
+          <input type="checkbox" :checked="selectedFolderIds.includes(row.folder.id)" @change="toggleFolder(row.folder.id)" />
+          <span>{{ row.folder.name }}</span>
+          <small class="muted">{{ row.folder.notes.length }}</small>
         </label>
 
         <h3 class="subhead">{{ t('simulationNotesLabel') }}</h3>
@@ -261,6 +263,7 @@ const confirmDelete = async (id: string) => {
 .subhead{margin:16px 0 8px;font-size:13px;color:var(--color-muted);text-transform:uppercase;letter-spacing:.04em}
 .pick-row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--color-border);cursor:pointer}
 .pick-row:last-of-type{border-bottom:0}
+.pick-row.sub{padding-left:28px}
 .note-pick{display:flex;flex-direction:column;gap:2px}
 .options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}

@@ -155,7 +155,9 @@ data class NoteDto(
 data class FolderDto(
     val id: String = "",
     val name: String? = null,
+    val parentId: String? = null,
     val notes: List<NoteDto>? = null,
+    val subfolders: List<FolderDto>? = null,
 )
 
 @Serializable
@@ -165,7 +167,7 @@ data class FolderPageDto(val items: List<FolderDto>? = null)
 data class SaveNoteRequest(val title: String, val content: String, val folderId: String? = null)
 
 @Serializable
-data class FolderRequest(val name: String)
+data class FolderRequest(val name: String, val parentId: String? = null)
 
 // ---------------------------------------------------------------------------
 // Focus / Pomodoro
