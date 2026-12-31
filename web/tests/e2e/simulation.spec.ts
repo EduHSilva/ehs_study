@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { mockApi, signIn } from './support/mockApi'
-import type { MockSimulation, MockState } from './support/mockApi'
+import type { Folder, MockSimulation, MockState } from './support/mockApi'
 
 const FOLDER = {
   id: 'folder-1',
@@ -39,6 +39,36 @@ test('gera simulado, envia respostas e exibe a tentativa no histórico', async (
     entry => entry.method === 'POST' && entry.path === '/study/simulations/simulation-10/attempts'
   )
   expect(submitRequest?.body).toEqual({ answers: [0, 1] })
+})
+
+test('permite selecionar uma subpasta como fonte do simulado', async ({ page }) => {
+  const folder: Folder = {
+    id: 'folder-1',
+    name: 'Biologia',
+    notes: [{ id: 'note-1', folderId: 'folder-1', title: 'Mitose', content: 'Divisão celular' }],
+    subfolders: [
+      {
+        id: 'folder-1-1',
+        name: 'Citologia',
+        parentId: 'folder-1',
+        notes: [{ id: 'note-2', folderId: 'folder-1-1', title: 'Membrana', content: 'Transporte celular' }]
+      }
+    ]
+  }
+  const state: MockState = { folders: [folder], simulations: [] }
+  await signIn(page)
+  await mockApi(page, state)
+  await openSimulation(page)
+
+  await expect(page.getByRole('checkbox', { name: 'Biologia 1' })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Citologia 1' }).check()
+  await page.getByRole('button', { name: 'Gerar simulado' }).click()
+
+  await expect(page.locator('.questions .question')).toHaveCount(5)
+  const generateRequest = state.requests?.find(
+    entry => entry.method === 'POST' && entry.path === '/study/simulations/generate'
+  )
+  expect(generateRequest?.body).toMatchObject({ folderIds: ['folder-1-1'] })
 })
 
 test('abre simulado salvo com o último resultado, refaz e exclui do histórico', async ({ page }) => {

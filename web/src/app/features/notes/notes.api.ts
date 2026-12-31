@@ -14,7 +14,9 @@ interface NotePayload {
 interface FolderPayload {
   id: string
   name?: string | null
+  parentId?: string | null
   notes?: NotePayload[] | null
+  subfolders?: FolderPayload[] | null
 }
 
 interface FolderPagePayload {
@@ -30,17 +32,21 @@ function toNote(payload: NotePayload, fallbackFolderId: string | null): Note {
   }
 }
 
-function toFolder(payload: FolderPayload): NoteFolder {
-  return {
+function toFolder(payload: FolderPayload, fallbackParentId: string | null = null): NoteFolder {
+  const folder: NoteFolder = {
     id: payload.id,
     name: payload.name ?? '',
-    notes: (payload.notes ?? []).map(note => toNote(note, payload.id))
+    parentId: payload.parentId ?? fallbackParentId,
+    notes: (payload.notes ?? []).map(note => toNote(note, payload.id)),
+    subfolders: []
   }
+  folder.subfolders = (payload.subfolders ?? []).map(sub => toFolder(sub, folder.id))
+  return folder
 }
 
 export async function getFolders(): Promise<NoteFolder[]> {
   const res = await httpClient<DefaultResponse<FolderPagePayload>>(`/study/notes/folders?page=0&size=${LIST_PAGE_SIZE}`)
-  return (unwrap(res).items ?? []).map(toFolder)
+  return (unwrap(res).items ?? []).map(item => toFolder(item))
 }
 
 export async function saveNote(id: string, patch: { title: string; content: string; folderId?: string }): Promise<Note> {
@@ -50,14 +56,14 @@ export async function saveNote(id: string, patch: { title: string; content: stri
   return toNote(payload, null)
 }
 
-export async function createFolder(name: string): Promise<NoteFolder> {
+export async function createFolder(name: string, parentId?: string): Promise<NoteFolder> {
   const payload = unwrap(
     await httpClient<DefaultResponse<FolderPayload>>('/study/notes/folders', {
       method: 'POST',
-      body: JSON.stringify({ name })
+      body: JSON.stringify(parentId ? { name, parentId } : { name })
     })
   )
-  return toFolder(payload)
+  return toFolder(payload, parentId ?? null)
 }
 
 export async function createNote(folderId: string, title: string, content: string): Promise<Note> {

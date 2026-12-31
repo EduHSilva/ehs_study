@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from '../../composables/useI18n'
 import { onSessionCacheReset } from '../../composables/useSessionCache'
 import { createFolder, createNote as createNoteRequest, deleteFolder, deleteNote, getFolders, renameFolder as renameFolderRequest, saveNote } from './notes.api'
+import { findFolder, findFolderByNoteId, flattenFolders } from './folderTree'
 import type { NoteFolder } from './types'
 
 // Nota que outra tela (o dashboard) pediu para abrir. O pedido é consumido no próximo `load`,
@@ -39,7 +40,7 @@ export function useNotes() {
   const { t } = useI18n()
   const saving = ref(false)
 
-  const selectedFolder = computed(() => folders.value.find(folder => folder.id === selectedFolderId.value) ?? null)
+  const selectedFolder = computed(() => findFolder(folders.value, selectedFolderId.value))
   const folderNotes = computed(() => selectedFolder.value?.notes ?? [])
   const selectedNote = computed(() => folderNotes.value.find(note => note.id === selectedNoteId.value) ?? null)
 
@@ -57,13 +58,11 @@ export function useNotes() {
         const nextFolders = await getFolders()
         if (epoch !== cacheEpoch) return
         folders.value = nextFolders
-        const requestedFolder = requested
-          ? nextFolders.find(folder => folder.notes.some(note => note.id === requested)) ?? null
-          : null
+        const requestedFolder = requested ? findFolderByNoteId(nextFolders, requested) : null
         if (requestedFolder) {
           selectedFolderId.value = requestedFolder.id
           selectedNoteId.value = requested
-        } else if (!nextFolders.some(folder => folder.id === selectedFolderId.value)) {
+        } else if (!findFolder(nextFolders, selectedFolderId.value)) {
           // Sem seleção válida (primeira visita ou pasta removida), abre a primeira pasta.
           const firstFolder = nextFolders[0] ?? null
           selectedFolderId.value = firstFolder?.id ?? null
@@ -87,7 +86,7 @@ export function useNotes() {
 
   const selectFolder = (id: string) => {
     selectedFolderId.value = id
-    selectedNoteId.value = folderNotes.value[0]?.id ?? null
+    selectedNoteId.value = findFolder(folders.value, id)?.notes[0]?.id ?? null
   }
 
   const selectNote = (id: string) => {
@@ -131,10 +130,18 @@ export function useNotes() {
     }
   }
 
-  const addFolder = async () => {
+  const addFolder = async (parentId?: string) => {
     error.value = null
     try {
-      const folder = await createFolder(`Nova pasta ${folders.value.length + 1}`)
+      if (parentId) {
+        const parent = findFolder(folders.value, parentId)
+        if (!parent || parent.parentId) return
+        const folder = await createFolder(`${t('newSubfolder')} ${parent.subfolders.length + 1}`, parent.id)
+        parent.subfolders.push(folder)
+        selectFolder(folder.id)
+        return
+      }
+      const folder = await createFolder(`${t('newFolder')} ${folders.value.length + 1}`)
       folders.value.push(folder)
       selectFolder(folder.id)
     } catch {
@@ -159,12 +166,19 @@ export function useNotes() {
   const removeFolder = async (id: string) => {
     error.value = null
     try {
+      const target = findFolder(folders.value, id)
+      const parentId = target?.parentId ?? null
       await deleteFolder(id)
-      folders.value = folders.value.filter(folder => folder.id !== id)
-      if (selectedFolderId.value === id) {
-        const firstFolder = folders.value[0] ?? null
-        selectedFolderId.value = firstFolder?.id ?? null
-        selectedNoteId.value = firstFolder?.notes[0]?.id ?? null
+      if (parentId) {
+        const parent = findFolder(folders.value, parentId)
+        if (parent) parent.subfolders = parent.subfolders.filter(folder => folder.id !== id)
+      } else {
+        folders.value = folders.value.filter(folder => folder.id !== id)
+      }
+      if (!findFolder(folders.value, selectedFolderId.value)) {
+        const fallback = findFolder(folders.value, parentId) ?? folders.value[0] ?? null
+        selectedFolderId.value = fallback?.id ?? null
+        selectedNoteId.value = fallback?.notes[0]?.id ?? null
       }
     } catch {
       error.value = t('folderDeleteFailed')
@@ -172,9 +186,9 @@ export function useNotes() {
   }
 
   const moveNote = async (noteId: string, targetFolderId: string): Promise<boolean> => {
-    const source = folders.value.find(folder => folder.notes.some(note => note.id === noteId))
-    const note = source?.notes.find(item => item.id === noteId)
-    const target = folders.value.find(folder => folder.id === targetFolderId)
+    const source = flattenFolders(folders.value).find(folder => folder.notes.some(note => note.id === noteId)) ?? null
+    const note = source?.notes.find(item => item.id === noteId) ?? null
+    const target = findFolder(folders.value, targetFolderId)
     if (!source || !note || !target || source.id === target.id) return false
     saving.value = true
     error.value = null
@@ -197,11 +211,12 @@ export function useNotes() {
   }
 
   const renameFolder = async (id: string, name: string) => {
-    const folder = folders.value.find(item => item.id === id)
+    const folder = findFolder(folders.value, id)
     if (!folder || !name.trim()) return false
     error.value = null
     try {
-      Object.assign(folder, await renameFolderRequest(id, name.trim()))
+      const renamed = await renameFolderRequest(id, name.trim())
+      folder.name = renamed.name
       return true
     } catch {
       error.value = t('folderRenameFailed')

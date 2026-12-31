@@ -84,7 +84,13 @@ data class TaskPage(
 
 data class Note(val id: String, val folderId: String?, val title: String, val content: String)
 
-data class NoteFolder(val id: String, val name: String, val notes: List<Note>)
+data class NoteFolder(
+    val id: String,
+    val name: String,
+    val parentId: String? = null,
+    val notes: List<Note>,
+    val subfolders: List<NoteFolder> = emptyList(),
+)
 
 data class NotePreview(val id: String, val title: String, val content: String)
 

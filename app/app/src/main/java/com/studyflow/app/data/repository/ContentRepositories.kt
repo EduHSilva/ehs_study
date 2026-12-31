@@ -33,8 +33,8 @@ class NotesRepository(private val api: NotesApi) {
     suspend fun saveNote(id: String, title: String, content: String, folderId: String? = null): Note =
         Mappers.note(api.saveNote(id, SaveNoteRequest(title, content, folderId)).unwrap(), folderId)
 
-    suspend fun createFolder(name: String): NoteFolder =
-        Mappers.folder(api.createFolder(FolderRequest(name)).unwrap())
+    suspend fun createFolder(name: String, parentId: String? = null): NoteFolder =
+        Mappers.folder(api.createFolder(FolderRequest(name, parentId)).unwrap())
 
     suspend fun createNote(folderId: String, title: String, content: String): Note =
         Mappers.note(api.createNote(folderId, SaveNoteRequest(title, content)).unwrap(), folderId)

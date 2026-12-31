@@ -108,7 +108,11 @@
 
 ## Notas e foco
 
-- Pastas contêm notas (excluir a pasta remove as notas).
+- Pastas contêm notas (excluir a pasta remove as notas) e podem ter subpastas em um único
+  nível (subpastas não aceitam novas subpastas; `FolderRequestDTO.parentId` define a pasta
+  pai na criação). Excluir uma pasta pai apaga em cascata as subpastas e todas as notas
+  delas. `GET /notes/folders` retorna as pastas raiz com as subpastas aninhadas
+  (`subfolders` e `parentId`).
 - A nota pode mudar de pasta: `PUT /notes/{id}` aceita `folderId` opcional (validado como
   pasta do mesmo usuário); no web a troca é por arrastar a nota até a pasta, no Android por
   "Mover para…".
@@ -145,7 +149,9 @@
 
 - `POST /simulations/generate` recebe `folderIds` e/ou `noteIds`, `questionCount` (1–20) e
   `difficulty` (easy/medium/hard).
-- O serviço carrega as notas do usuário nas pastas/notas indicadas (sem duplicar), monta um
+- O serviço carrega as notas do usuário nas pastas/notas indicadas (sem duplicar); marcar
+  uma pasta pai inclui automaticamente as notas das subpastas dela, e subpastas também podem
+  ser selecionadas individualmente. Monta um
   contexto de até ~12 mil caracteres e pede à Groq um JSON com título e questões de múltipla
   escolha (4 alternativas, índice correto, explicação e nota-fonte). Exige `GROQ_API_KEY`
   configurada no serviço `study`.

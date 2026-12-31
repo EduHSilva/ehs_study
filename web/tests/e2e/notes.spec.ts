@@ -117,6 +117,45 @@ test('cria uma pasta', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Nova nota/ })).toBeVisible()
 })
 
+test('cria subpasta, move uma nota para ela e cria outra nota nela', async ({ page }) => {
+  await openNotes(page)
+
+  await page.getByRole('button', { name: 'Nova subpasta' }).first().click()
+  const subfolder = page.getByRole('button', { name: /Nova subpasta 1/ })
+  await expect(subfolder).toBeVisible()
+  await expect(page.getByText('Não há notas nesta pasta.')).toBeVisible()
+
+  await page.getByRole('button', { name: /Semana 1/ }).click()
+  await page.getByRole('button', { name: 'Introdução' }).dragTo(subfolder)
+
+  await expect(page.getByRole('button', { name: /Semana 1/ })).toContainText('1')
+  await expect(subfolder).toContainText('1')
+  await expect(page.getByRole('button', { name: 'Introdução' })).toBeVisible()
+
+  await page.getByRole('button', { name: /Nova nota/ }).click()
+  await page.getByRole('textbox', { name: 'Título da anotação' }).fill('Membrana')
+  await page.locator('.editor textarea').fill('Conteúdo da subpasta')
+  await page.getByRole('button', { name: 'Criar anotação' }).click()
+
+  await expect(page.getByRole('button', { name: 'Membrana' })).toBeVisible()
+  await expect(subfolder).toContainText('2')
+})
+
+test('exclui a pasta pai removendo as subpastas em cascata', async ({ page }) => {
+  await openNotes(page)
+
+  await page.getByRole('button', { name: 'Nova subpasta' }).first().click()
+  await expect(page.getByRole('button', { name: /Nova subpasta 1/ })).toBeVisible()
+
+  await page.getByRole('button', { name: /Semana 1/ }).click()
+  await page.getByRole('button', { name: 'Excluir pasta' }).click()
+
+  await expect(page.getByRole('button', { name: /Semana 1/ })).toBeHidden()
+  await expect(page.getByRole('button', { name: /Nova subpasta 1/ })).toBeHidden()
+  await expect(page.getByRole('button', { name: /Semana 2/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Iluminismo' })).toBeVisible()
+})
+
 test('formata o texto pela barra com markdown', async ({ page }) => {
   await openNotes(page)
   const textarea = page.locator('.editor textarea')
