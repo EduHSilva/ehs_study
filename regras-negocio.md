@@ -65,7 +65,7 @@
 - Detalhes: texto livre (até 2000 caracteres) para anotações e links de aulas; a listagem
   mostra até 3 linhas e URLs `http(s)` viram links clicáveis no web e no app. Enviar texto
   vazio na edição limpa o campo; omitir o campo mantém o valor.
-- "Prazo" na listagem/Kanban só aparece quando existe `endDate`; sem ele (recorrentes sem
+- "Prazo" na listagem/tela de tarefas só aparece quando existe `endDate`; sem ele (recorrentes sem
   fim) a tela mostra "Criado em" com `createdDate`.
 - Exclusão é soft delete (`DELETED`).
 

@@ -27,7 +27,7 @@ Execute a partir de `web/`:
 ## Web — arquitetura
 
 As regras de `web/ARCHITECTURE.md` são seguidas. Features atuais: `auth`, `notes`, `tasks`,
-`kanban`, `dashboard`, `pomodoro`, `projects`, `flashcards`, `simulations` e `review`. O
+`dashboard`, `pomodoro`, `projects`, `flashcards`, `simulations` e `review`. O
 código fica em `web/src/app/`:
 
 - `pages/` — uma tela por arquivo; template + emits, sem lógica de domínio ou HTTP.
@@ -80,7 +80,7 @@ Execute a partir de `app/` (projeto Gradle com o módulo `:app`, ou seja, `app/a
 - `core/` guarda infra: `network` (OkHttp/Retrofit/envelope), `session`, `settings`, `prefs`,
   `i18n` e `ui` (tema + componentes).
 - Navegação com Navigation Compose em barra inferior única com 5 abas (Início, Tarefas,
-  Anotações, Pomodoro e Mais). O hub "Mais" reúne Projetos, Kanban, Flashcards, Perfil,
+  Anotações, Pomodoro e Mais). O hub "Mais" reúne Projetos, Flashcards, Perfil,
   idioma/tema e sair; telas secundárias mantêm a barra inferior e mostram botão de voltar.
   Flashcards têm tela somente leitura/execução no Android (baralhos, cartões, fila de revisão e
   áudio abrindo no Drive); cadastro/edição continuam exclusivos do web. Simulado por IA e

@@ -8,7 +8,6 @@ object Routes {
     const val MORE = "more"
 
     const val PROJECTS = "projects"
-    const val KANBAN = "kanban"
     const val FLASHCARDS = "flashcards"
     const val PROFILE = "profile"
     const val PROJECT_DETAIL = "project/{projectId}"

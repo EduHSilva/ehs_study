@@ -10,7 +10,6 @@ import DashboardPage from './app/pages/DashboardPage.vue'
 import PomodoroPage from './app/pages/PomodoroPage.vue'
 import NotesPage from './app/pages/NotesPage.vue'
 import TasksPage from './app/pages/TasksPage.vue'
-import KanbanPage from './app/pages/KanbanPage.vue'
 import FlashcardsPage from './app/pages/FlashcardsPage.vue'
 import SimulationPage from './app/pages/SimulationPage.vue'
 import ProjectsPage from './app/pages/ProjectsPage.vue'
@@ -23,7 +22,6 @@ import { useDashboard } from './app/features/dashboard/useDashboard'
 import { useNotes } from './app/features/notes/useNotes'
 import { usePomodoro } from './app/features/pomodoro/usePomodoro'
 import { useTasks } from './app/features/tasks/useTasks'
-import { useKanban } from './app/features/kanban/useKanban'
 import { useFlashcards } from './app/features/flashcards/useFlashcards'
 import { useProjects } from './app/features/projects/useProjects'
 
@@ -38,7 +36,6 @@ const pageTitles: Record<string, string> = {
   pomodoro: 'Pomodoro',
   notes: 'Notas',
   tasks: 'Tarefas',
-  kanban: 'Kanban',
   flashcards: 'Flashcards',
   simulation: 'Simulado IA',
   projects: 'Projetos e cursos',
@@ -53,7 +50,6 @@ const pages: Record<AppPage, Component> = {
   pomodoro: PomodoroPage,
   notes: NotesPage,
   tasks: TasksPage,
-  kanban: KanbanPage,
   flashcards: FlashcardsPage,
   simulation: SimulationPage,
   projects: ProjectsPage,
@@ -75,7 +71,6 @@ const prefetchers: Partial<Record<AppPage, () => void>> = {
   pomodoro: () => void usePomodoro().load(),
   notes: () => void useNotes().load(),
   tasks: () => void useTasks().load(),
-  kanban: () => void useKanban().load(),
   flashcards: () => void useFlashcards().load(),
   simulation: () => void useNotes().load(),
   projects: () => void useProjects().load()

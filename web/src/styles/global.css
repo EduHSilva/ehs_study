@@ -1012,14 +1012,12 @@ nav { display: grid; gap: 4px; margin-top: 30px }
 .skeleton-page { display: grid; gap: 20px; max-width: var(--content-max) }
 .skeleton-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
 .skeleton-dashboard { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
-.skeleton-board { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 1420px }
 .skeleton-col { display: grid; gap: 20px; align-content: start; min-width: 0 }
 .skeleton-card { display: grid; gap: 12px; align-content: start; padding: 24px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface) }
 .skeleton-row { display: flex; align-items: center; gap: 24px }
 .skeleton-lines { display: grid; gap: 8px; flex: 1; min-width: 0 }
 .skeleton-grid-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
 .skeleton-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px }
-.skeleton-column { min-height: 220px; background: var(--color-bg) }
 .skeleton { position: relative; display: block; overflow: hidden; border-radius: 8px; background: color-mix(in srgb, var(--color-text) 7%, var(--color-surface)) }
 .skeleton::after {
   content: '';
@@ -1041,7 +1039,6 @@ nav { display: grid; gap: 4px; margin-top: 30px }
 .skeleton-ring { width: 110px; height: 110px; flex: none; border-radius: 50% }
 .skeleton-note { height: 88px; border-radius: 12px }
 .skeleton-day { height: 44px }
-.skeleton-column-card { height: 76px; border-radius: 12px; background: var(--color-surface) }
 @keyframes skeleton-sweep { 100% { transform: translateX(100%) } }
 @media (prefers-reduced-motion: reduce) {
   .content { animation: none }
@@ -1070,7 +1067,6 @@ nav { display: grid; gap: 4px; margin-top: 30px }
   .brand-credit { display: none }
   .pomodoro-layout, .projects-layout, .review-layout, .notes-layout { grid-template-columns: minmax(0, 1fr) }
   .skeleton-split, .skeleton-dashboard { grid-template-columns: minmax(0, 1fr) }
-  .skeleton-board { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 24px }
   .landing-copy h1 { font-size: 40px }
 }
