@@ -17,8 +17,10 @@ import com.studyflow.app.domain.notes.NoteMarkdown
 import com.studyflow.app.domain.tasks.StudyCalendar
 import com.studyflow.app.domain.tasks.StudyCalendar.CalendarMode
 import com.studyflow.app.domain.tasks.TaskFormat
+import com.studyflow.app.domain.tasks.TaskListFilter
 import com.studyflow.app.domain.tasks.TaskStats
 import com.studyflow.app.domain.tasks.TaskStatsBuilder
+import com.studyflow.app.domain.tasks.TaskTypeFilter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +34,8 @@ import java.time.LocalDateTime
 const val TASKS_PAGE_SIZE = 10
 
 private const val STATS_DAYS = 29L // últimos 30 dias
+
+enum class TasksView { CALENDAR, ALL }
 
 data class TasksUiState(
     val items: List<Task> = emptyList(),
@@ -51,6 +55,11 @@ data class TasksUiState(
     // janela padrão do back, que não é o dia atual.
     val todayKey: String = LocalDate.now().toString(),
     val selectedDay: String? = todayKey,
+    val viewMode: TasksView = TasksView.CALENDAR,
+    val typeFilter: TaskTypeFilter = TaskTypeFilter.ALL,
+    val searchQuery: String = "",
+    // Acervo do modo "Todas": só é buscado na primeira entrada no modo e revalidado nas mutações.
+    val allTasks: List<Task> = emptyList(),
     // Lista já filtrada (todas as páginas), usada pelo "copiar tarefas".
     val filteredTasks: List<Task> = emptyList(),
     val projectFilter: String? = null,
@@ -71,14 +80,17 @@ data class TasksUiState(
     val lastPage: Int get() = maxOf(0, (total + TASKS_PAGE_SIZE - 1) / TASKS_PAGE_SIZE - 1)
     val canGoPrev: Boolean get() = page > 0
     val canGoNext: Boolean get() = page < lastPage
-    val targetDay: String get() = selectedDay ?: todayKey
+    // No modo "Todas" o toggle age sempre em hoje, independente do dia selecionado no calendário.
+    val targetDay: String get() = if (viewMode == TasksView.ALL) todayKey else selectedDay ?: todayKey
     val formStages: List<ProjectStage> get() = formProjectId?.let { stagesByProject[it] }.orEmpty()
     val recurringCount: Int get() = items.count { it.type != TaskType.UNIQUE }
     val visibleTasks: List<Task>
         get() = projectFilter?.let { id -> periodTasks.filter { it.projectId == id } } ?: periodTasks
     val editingTask: Task?
         get() = editingId?.let { id ->
-            items.firstOrNull { it.id == id } ?: periodTasks.firstOrNull { it.id == id }
+            items.firstOrNull { it.id == id }
+                ?: periodTasks.firstOrNull { it.id == id }
+                ?: allTasks.firstOrNull { it.id == id }
         }
 }
 
@@ -89,6 +101,8 @@ class TasksViewModel(
 
     private val _state = MutableStateFlow(TasksUiState())
     val state: StateFlow<TasksUiState> = _state.asStateFlow()
+
+    private var allTasksLoaded = false
 
     init {
         load()
@@ -130,6 +144,42 @@ class TasksViewModel(
         applyFilter()
     }
 
+    fun setTypeFilter(filter: TaskTypeFilter) {
+        if (_state.value.typeFilter == filter) return
+        _state.update { it.copy(typeFilter = filter, page = 0) }
+        applyFilter()
+    }
+
+    fun setSearchQuery(query: String) {
+        if (_state.value.searchQuery == query) return
+        _state.update { it.copy(searchQuery = query, page = 0) }
+        applyFilter()
+    }
+
+    fun setViewMode(view: TasksView) {
+        if (_state.value.viewMode == view) return
+        _state.update { it.copy(viewMode = view, page = 0) }
+        // O acervo inteiro só é buscado na primeira vez que o modo "Todas" é aberto.
+        if (view == TasksView.ALL && !allTasksLoaded) {
+            viewModelScope.launch {
+                _state.update { it.copy(pageLoading = true, errorKey = null) }
+                try {
+                    fetchAllTasks()
+                    resolveStageCache()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    _state.update { it.copy(errorKey = "tasksLoadFailed") }
+                } finally {
+                    _state.update { it.copy(pageLoading = false) }
+                }
+                applyFilter()
+            }
+            return
+        }
+        applyFilter()
+    }
+
     fun refresh() {
         if (_state.value.refreshing) return
         _state.update { it.copy(refreshing = true) }
@@ -157,6 +207,7 @@ class TasksViewModel(
         _state.update { it.copy(pageLoading = true, errorKey = null) }
         try {
             fetchPeriod()
+            if (_state.value.viewMode == TasksView.ALL) fetchAllTasks() else refreshAllIfLoaded()
             resolveStageCache()
             applyFilter()
         } catch (e: CancellationException) {
@@ -175,10 +226,28 @@ class TasksViewModel(
         _state.update { it.copy(periodTasks = tasks) }
     }
 
+    private suspend fun fetchAllTasks() {
+        val tasks = tasksRepository.getAll()
+        allTasksLoaded = true
+        _state.update { it.copy(allTasks = tasks) }
+    }
+
+    // Mantém o acervo em cache coerente quando uma mutação acontece com o calendário ativo.
+    private suspend fun refreshAllIfLoaded() {
+        if (!allTasksLoaded) return
+        try {
+            fetchAllTasks()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A lista "Todas" é revalidada ao voltar ao modo; um erro aqui não derruba o calendário.
+        }
+    }
+
     // Nomes de etapa das tags da lista: só o detalhe do projeto traz as etapas.
     private suspend fun resolveStageCache() {
         val current = _state.value
-        val missing = current.periodTasks
+        val missing = (current.periodTasks + current.allTasks)
             .mapNotNull { it.projectId }
             .distinct()
             .filterNot { current.stagesByProject.containsKey(it) }
@@ -206,6 +275,17 @@ class TasksViewModel(
 
     private fun applyFilter() {
         val current = _state.value
+        if (current.viewMode == TasksView.ALL) {
+            paginate(
+                TaskListFilter.filter(
+                    tasks = current.allTasks,
+                    projectId = current.projectFilter,
+                    typeFilter = current.typeFilter,
+                    query = current.searchQuery,
+                ),
+            )
+            return
+        }
         val key = current.selectedDay
         if (key != null) {
             paginate(current.visibleTasks.filter { StudyCalendar.taskCoversDay(it, key, current.todayKey) })
@@ -455,21 +535,37 @@ class TasksViewModel(
                     ?: LocalDate.now().toString()
                 tasksRepository.create(input)
 
-                _state.update { state ->
-                    val day = runCatching { StudyCalendar.parseDayKey(focusDay) }.getOrNull()
-                    val (from, to) = StudyCalendar.rangeFor(state.anchor, state.mode)
-                    val anchor = if (day != null && (day.isBefore(from) || day.isAfter(to))) day else state.anchor
-                    state.copy(
-                        selectedDay = focusDay,
-                        anchor = anchor,
-                        page = 0,
-                        formOpen = false,
-                        formErrorKey = null,
-                        formProjectId = null,
-                        formStageId = null,
-                    )
+                if (_state.value.viewMode == TasksView.ALL) {
+                    // No modo "Todas" permanece nele: atualiza o acervo sem mexer no calendário.
+                    _state.update {
+                        it.copy(
+                            page = 0,
+                            formOpen = false,
+                            formErrorKey = null,
+                            formProjectId = null,
+                            formStageId = null,
+                        )
+                    }
+                    fetchPeriod()
+                    fetchAllTasks()
+                } else {
+                    _state.update { state ->
+                        val day = runCatching { StudyCalendar.parseDayKey(focusDay) }.getOrNull()
+                        val (from, to) = StudyCalendar.rangeFor(state.anchor, state.mode)
+                        val anchor = if (day != null && (day.isBefore(from) || day.isAfter(to))) day else state.anchor
+                        state.copy(
+                            selectedDay = focusDay,
+                            anchor = anchor,
+                            page = 0,
+                            formOpen = false,
+                            formErrorKey = null,
+                            formProjectId = null,
+                            formStageId = null,
+                        )
+                    }
+                    fetchPeriod()
+                    refreshAllIfLoaded()
                 }
-                fetchPeriod()
                 applyFilter()
                 if (_state.value.statsOpen) loadStats()
             } catch (e: CancellationException) {
@@ -531,6 +627,7 @@ class TasksViewModel(
                 replaceTask(merged)
                 try {
                     fetchPeriod()
+                    if (_state.value.viewMode == TasksView.ALL) fetchAllTasks() else refreshAllIfLoaded()
                     applyFilter()
                     if (_state.value.statsOpen) loadStats()
                 } catch (e: CancellationException) {
@@ -603,10 +700,13 @@ class TasksViewModel(
                 if (task.type != TaskType.UNIQUE) {
                     replaceTask(saved.copy(dailyCompletions = optimistic.dailyCompletions))
                     fetchPeriod()
+                    if (_state.value.viewMode == TasksView.ALL) fetchAllTasks() else refreshAllIfLoaded()
                     applyFilter()
                     if (_state.value.statsOpen) loadStats()
                 } else {
                     replaceTask(saved)
+                    // No modo "Todas" a linha permanece na mesma lista; no calendário mantém o comportamento atual.
+                    if (_state.value.viewMode == TasksView.ALL) applyFilter()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -684,11 +784,13 @@ class TasksViewModel(
                             formProjectId = null,
                             formStageId = null,
                             periodTasks = current.periodTasks.filterNot { it.id == id },
+                            allTasks = current.allTasks.filterNot { it.id == id },
                             items = current.items.filterNot { it.id == id },
                         )
                     } else {
                         current.copy(
                             periodTasks = current.periodTasks.filterNot { it.id == id },
+                            allTasks = current.allTasks.filterNot { it.id == id },
                             items = current.items.filterNot { it.id == id },
                         )
                     }
@@ -710,6 +812,8 @@ class TasksViewModel(
             current.copy(
                 items = current.items.map { if (it.id == task.id) task else it },
                 periodTasks = current.periodTasks.map { if (it.id == task.id) task else it },
+                allTasks = current.allTasks.map { if (it.id == task.id) task else it },
+                filteredTasks = current.filteredTasks.map { if (it.id == task.id) task else it },
             )
         }
     }

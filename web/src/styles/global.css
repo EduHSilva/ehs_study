@@ -861,6 +861,8 @@ nav { display: grid; gap: 4px; margin-top: 30px }
 .task-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px }
 .task-toolbar { display: flex; align-items: flex-end; gap: 12px; max-width: var(--content-max); margin-bottom: 20px }
 .task-filter { max-width: 280px; flex: 1 }
+.task-search { max-width: 280px; flex: 1 }
+.task-view-switch { flex: none; margin-bottom: 1px }
 .task-toolbar .button { height: 38px; padding: 0 16px; font-size: 13px }
 .weekday-picker { display: flex; flex-wrap: wrap; gap: 6px }
 .weekday {
@@ -1099,7 +1101,7 @@ nav { display: grid; gap: 4px; margin-top: 30px }
   .calendar-daynum { font-size: 13px }
   .calendar-day small { font-size: 9px }
   .task-toolbar { flex-wrap: wrap; gap: 10px }
-  .task-toolbar .task-filter { max-width: none }
+  .task-toolbar .task-filter, .task-toolbar .task-search { max-width: none }
   .task-row { flex-wrap: wrap; padding: 12px }
   .task-row .task-info { flex: 1 1 calc(100% - 34px) }
   .task-line { flex-wrap: wrap; gap: 6px }

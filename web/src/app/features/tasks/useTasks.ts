@@ -3,7 +3,7 @@ import { copyToClipboard } from '../../composables/useClipboard'
 import { useI18n } from '../../composables/useI18n'
 import { onSessionCacheReset } from '../../composables/useSessionCache'
 import { getProjectDetails, getProjects } from '../projects/projects.api'
-import { createTask, deleteTask, getTasksInRange, updateTask } from './tasks.api'
+import { createTask, deleteTask, getAllTasks, getTasksInRange, updateTask } from './tasks.api'
 import { buildCalendarGrid, canComplete, dayKey, dayKeyFrom, parseDayKey, rangeFor, gridRangeFor, startOfDay, taskEnd, taskStart, taskCoversDay, isTaskDone, isCompletedOn, addDays, addMonths } from './calendar'
 import { buildTaskStats } from './taskStats'
 import type { TaskStats } from './taskStats'
@@ -15,6 +15,9 @@ import type { Task, TaskInput, TaskStatus, TaskType } from './types'
 
 const TITLE_MIN_LENGTH = 1
 export const PAGE_SIZE = 10
+
+type TasksView = 'calendar' | 'all'
+type TaskTypeFilter = 'all' | 'recurring' | 'unique'
 
 // Cache de módulo: período, dia selecionado, lista e calendário continuam na tela quando o
 // usuário sai e volta; a revalidação roda em segundo plano.
@@ -32,6 +35,12 @@ const error = ref<string | null>(null)
 const projectOptions = ref<Project[]>([])
 const stagesByProject = ref<Record<string, ProjectStage[]>>({})
 const projectFilter = ref('')
+const viewMode = ref<TasksView>('calendar')
+const typeFilter = ref<TaskTypeFilter>('all')
+const searchQuery = ref('')
+// Acervo do modo "Todas": só é buscado na primeira entrada no modo e revalidado nas mutações.
+const allTasks = ref<Task[]>([])
+let allLoaded = false
 let loaded = false
 let inFlight: Promise<void> | null = null
 let cacheEpoch = 0
@@ -40,6 +49,7 @@ onSessionCacheReset(() => {
   cacheEpoch += 1
   loaded = false
   inFlight = null
+  allLoaded = false
   todayKey.value = dayKey(new Date())
   anchor.value = startOfDay(new Date())
   mode.value = 'week'
@@ -52,6 +62,10 @@ onSessionCacheReset(() => {
   projectOptions.value = []
   stagesByProject.value = {}
   projectFilter.value = ''
+  viewMode.value = 'calendar'
+  typeFilter.value = 'all'
+  searchQuery.value = ''
+  allTasks.value = []
   loading.value = true
   error.value = null
 })
@@ -112,6 +126,7 @@ export function useTasks() {
   const editingTask = computed<Task | null>(() => {
     if (!editingId.value) return null
     return periodTasks.value.find(task => task.id === editingId.value)
+      ?? allTasks.value.find(task => task.id === editingId.value)
       ?? items.value.find(task => task.id === editingId.value)
       ?? null
   })
@@ -137,7 +152,9 @@ export function useTasks() {
 
   // Nomes de projeto/etapa para as tags da lista: as etapas só vêm no detalhe do projeto.
   const resolveTaskLinks = async () => {
-    const ids = [...new Set(periodTasks.value.map(task => task.projectId).filter((id): id is string => !!id))]
+    const ids = [...new Set([...periodTasks.value, ...allTasks.value]
+      .map(task => task.projectId)
+      .filter((id): id is string => !!id))]
     await Promise.all(ids.filter(id => !stagesByProject.value[id]).map(loadStages))
   }
 
@@ -147,9 +164,12 @@ export function useTasks() {
     if (id) void loadStages(id)
   }, { flush: 'sync' })
 
-  // O dia que o toggle vai atingir: o selecionado no calendário, senão hoje. O checkbox e a ação
-  // usam o mesmo dia, senão a tela mostraria o estado de hoje enquanto o clique marcaria outro dia.
-  const targetDay = computed(() => selectedDay.value ?? todayKey.value)
+  // No modo "Todas" o toggle age sempre em hoje, independente do dia selecionado no calendário.
+  // No calendário, o dia escolhido — senão hoje. O checkbox e a ação usam o mesmo dia, senão a
+  // tela mostraria o estado de hoje enquanto o clique marcaria outro dia.
+  const targetDay = computed(() =>
+    viewMode.value === 'all' ? todayKey.value : (selectedDay.value ?? todayKey.value)
+  )
   const isDone = (task: Task) =>
     isRecurringType(task.type)
       ? isCompletedOn(task, targetDay.value, todayKey.value)
@@ -162,6 +182,20 @@ export function useTasks() {
       ? periodTasks.value.filter(task => task.projectId === projectFilter.value)
       : periodTasks.value
   )
+  // Busca sem distinguir maiúsculas/acentos: "capitulo" acha "Capítulo".
+  const normalizeText = (value: string) =>
+    value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const filteredAllTasks = computed(() => {
+    const query = normalizeText(searchQuery.value)
+    return allTasks.value.filter(task => {
+      if (task.status === 'DELETED') return false
+      if (projectFilter.value && task.projectId !== projectFilter.value) return false
+      if (typeFilter.value === 'recurring' && !isRecurringType(task.type)) return false
+      if (typeFilter.value === 'unique' && isRecurringType(task.type)) return false
+      if (query && !normalizeText(task.title).includes(query)) return false
+      return true
+    })
+  })
   const calendar = computed(() => buildCalendarGrid(visibleTasks.value, anchor.value, mode.value, todayKey.value))
   const lastPage = computed(() => Math.max(0, Math.ceil(total.value / PAGE_SIZE) - 1))
   const canGoPrev = computed(() => page.value > 0)
@@ -192,6 +226,10 @@ export function useTasks() {
   }
 
   const applyFilter = () => {
+    if (viewMode.value === 'all') {
+      paginate(filteredAllTasks.value)
+      return
+    }
     const key = selectedDay.value
     if (key) {
       paginate(visibleTasks.value.filter(task => taskCoversDay(task, key, todayKey.value)))
@@ -222,12 +260,33 @@ export function useTasks() {
     await resolveTaskLinks()
   }
 
+  const fetchAllTasks = async () => {
+    allTasks.value = await getAllTasks()
+    allLoaded = true
+    await resolveTaskLinks()
+  }
+
+  // Mantém o acervo em cache coerente quando uma mutação acontece com o calendário ativo.
+  const refreshAllIfLoaded = async () => {
+    if (!allLoaded) return
+    try {
+      await fetchAllTasks()
+    } catch {
+      // A lista "Todas" é revalidada ao voltar ao modo; um erro aqui não derruba o calendário.
+    }
+  }
+
   const refresh = async () => {
     pageLoading.value = true
     calendarLoading.value = true
     error.value = null
     try {
       await fetchPeriod()
+      if (viewMode.value === 'all') {
+        await fetchAllTasks()
+      } else {
+        await refreshAllIfLoaded()
+      }
       applyFilter()
     } catch {
       error.value = t('tasksLoadFailed')
@@ -289,6 +348,27 @@ export function useTasks() {
     await refresh()
   }
 
+  const setViewMode = async (next: TasksView) => {
+    if (viewMode.value === next) return
+    viewMode.value = next
+    page.value = 0
+    // O acervo inteiro só é buscado na primeira vez que o modo "Todas" é aberto.
+    if (next === 'all' && !allLoaded) {
+      const epoch = cacheEpoch
+      pageLoading.value = true
+      error.value = null
+      try {
+        await fetchAllTasks()
+      } catch {
+        if (epoch === cacheEpoch) error.value = t('tasksLoadFailed')
+      } finally {
+        if (epoch === cacheEpoch) pageLoading.value = false
+      }
+      if (epoch !== cacheEpoch) return
+    }
+    applyFilter()
+  }
+
   const goToPage = (target: number) => {
     const next = Math.min(Math.max(target, 0), lastPage.value)
     if (next === page.value) return
@@ -301,6 +381,12 @@ export function useTasks() {
   })
 
   watch(projectFilter, () => {
+    page.value = 0
+    applyFilter()
+  })
+
+  // Filtros de tipo e busca valem para o modo "Todas"; qualquer mudança volta para a página 0.
+  watch([typeFilter, searchQuery], () => {
     page.value = 0
     applyFilter()
   })
@@ -426,14 +512,22 @@ export function useTasks() {
       const focusDay = dayKey(new Date(input.startDate ?? input.endDate ?? new Date()))
       await createTask(input)
 
-      // Destaca o dia da task criada; se ele estiver fora do período visível, move o calendário até lá.
-      selectedDay.value = focusDay
-      const { from, to } = range.value
-      const time = parseDayKey(focusDay).getTime()
-      if (time < startOfDay(from).getTime() || time > startOfDay(to).getTime()) anchor.value = parseDayKey(focusDay)
-      await fetchPeriod()
-      page.value = 0
-      applyFilter()
+      if (viewMode.value === 'all') {
+        // No modo "Todas" permanece nele: atualiza o acervo sem mexer no calendário.
+        await Promise.all([fetchPeriod(), fetchAllTasks()])
+        page.value = 0
+        applyFilter()
+      } else {
+        // Destaca o dia da task criada; se ele estiver fora do período visível, move o calendário até lá.
+        selectedDay.value = focusDay
+        const { from, to } = range.value
+        const time = parseDayKey(focusDay).getTime()
+        if (time < startOfDay(from).getTime() || time > startOfDay(to).getTime()) anchor.value = parseDayKey(focusDay)
+        await fetchPeriod()
+        await refreshAllIfLoaded()
+        page.value = 0
+        applyFilter()
+      }
       resetForm()
       return true
     } catch {
@@ -473,13 +567,20 @@ export function useTasks() {
       return false
     }
     // O PUT não devolve o histórico completo da DAILY; preserva o que a lista já tinha.
-    const previous = periodTasks.value.find(task => task.id === id) ?? items.value.find(task => task.id === id)
+    const previous = periodTasks.value.find(task => task.id === id)
+      ?? allTasks.value.find(task => task.id === id)
+      ?? items.value.find(task => task.id === id)
     const merged: Task = { ...saved, dailyCompletions: previous?.dailyCompletions ?? saved.dailyCompletions }
-    periodTasks.value = periodTasks.value.map(task => (task.id === id ? merged : task))
-    items.value = items.value.map(task => (task.id === id ? merged : task))
+    const patch = (task: Task) => (task.id === id ? merged : task)
+    periodTasks.value = periodTasks.value.map(patch)
+    allTasks.value = allTasks.value.map(patch)
+    filteredTasks.value = filteredTasks.value.map(patch)
+    items.value = items.value.map(patch)
     closeForm()
     try {
       await fetchPeriod()
+      if (viewMode.value === 'all') await fetchAllTasks()
+      else await refreshAllIfLoaded()
       applyFilter()
     } catch {
       error.value = t('tasksLoadFailed')
@@ -540,14 +641,25 @@ const nextStatus = (status: TaskStatus): TaskStatus => (status === 'DONE' ? 'PEN
       // apagaria o histórico. Numa recorrente recarrega a lista, que é onde o back devolve os dias.
       if (isRecurringType(current.type)) {
         Object.assign(current, { ...saved, dailyCompletions: optimistic.dailyCompletions })
-        periodTasks.value = periodTasks.value.map(task =>
+        const patch = (task: Task) =>
           task.id === saved.id ? { ...saved, dailyCompletions: optimistic.dailyCompletions } : task
-        )
+        periodTasks.value = periodTasks.value.map(patch)
+        allTasks.value = allTasks.value.map(patch)
+        filteredTasks.value = filteredTasks.value.map(patch)
+        items.value = items.value.map(patch)
         await fetchPeriod()
+        if (viewMode.value === 'all') await fetchAllTasks()
+        else await refreshAllIfLoaded()
         applyFilter()
       } else {
         Object.assign(current, saved)
-        periodTasks.value = periodTasks.value.map(task => (task.id === saved.id ? saved : task))
+        const patch = (task: Task) => (task.id === saved.id ? saved : task)
+        periodTasks.value = periodTasks.value.map(patch)
+        allTasks.value = allTasks.value.map(patch)
+        filteredTasks.value = filteredTasks.value.map(patch)
+        items.value = items.value.map(patch)
+        // No modo "Todas" a linha permanece na mesma lista; no calendário mantém o comportamento atual.
+        if (viewMode.value === 'all') applyFilter()
       }
     } catch {
       Object.assign(current, previous)
@@ -560,14 +672,20 @@ const nextStatus = (status: TaskStatus): TaskStatus => (status === 'DONE' ? 'PEN
   // Checklist dos detalhes: o texto é a fonte da verdade, então a marcação é otimista e manda
   // só `details` — sem passar pelo formulário de edição.
   const saveDetails = async (id: string, text: string) => {
-    const current = items.value.find(item => item.id === id) ?? periodTasks.value.find(task => task.id === id)
+    const current = items.value.find(item => item.id === id)
+      ?? periodTasks.value.find(task => task.id === id)
+      ?? allTasks.value.find(task => task.id === id)
     if (!current) return
     const previous = current.details
     current.details = text
     error.value = null
     try {
       const saved = await updateTask({ id, details: text })
-      current.details = saved.details
+      const patch = (task: Task) => (task.id === id ? { ...task, details: saved.details } : task)
+      periodTasks.value = periodTasks.value.map(patch)
+      allTasks.value = allTasks.value.map(patch)
+      filteredTasks.value = filteredTasks.value.map(patch)
+      items.value = items.value.map(patch)
     } catch {
       current.details = previous
       error.value = t('taskSaveFailed')
@@ -575,7 +693,9 @@ const nextStatus = (status: TaskStatus): TaskStatus => (status === 'DONE' ? 'PEN
   }
 
   const toggleDetailsCheck = (id: string, index: number) => {
-    const current = items.value.find(item => item.id === id) ?? periodTasks.value.find(task => task.id === id)
+    const current = items.value.find(item => item.id === id)
+      ?? periodTasks.value.find(task => task.id === id)
+      ?? allTasks.value.find(task => task.id === id)
     if (!current?.details) return
     void saveDetails(id, toggleCheckText(current.details, index))
   }
@@ -608,8 +728,11 @@ const nextStatus = (status: TaskStatus): TaskStatus => (status === 'DONE' ? 'PEN
     try {
       await deleteTask(id)
       if (editingId.value === id) closeForm()
-      periodTasks.value = periodTasks.value.filter(task => task.id !== id)
-      items.value = items.value.filter(task => task.id !== id)
+      const keep = (task: Task) => task.id !== id
+      periodTasks.value = periodTasks.value.filter(keep)
+      allTasks.value = allTasks.value.filter(keep)
+      filteredTasks.value = filteredTasks.value.filter(keep)
+      items.value = items.value.filter(keep)
       applyFilter()
     } catch {
       error.value = t('taskDeleteFailed')
@@ -639,6 +762,9 @@ const nextStatus = (status: TaskStatus): TaskStatus => (status === 'DONE' ? 'PEN
     calendar,
     selectedDay,
     projectFilter,
+    viewMode,
+    typeFilter,
+    searchQuery,
     formOpen,
     title,
     details,
@@ -674,6 +800,7 @@ const nextStatus = (status: TaskStatus): TaskStatus => (status === 'DONE' ? 'PEN
     navigate,
     jumpTo,
     setMode,
+    setViewMode,
     toggle,
     toggleDetailsCheck,
     copyTasks,
