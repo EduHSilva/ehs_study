@@ -26,7 +26,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.studyflow.app"
+        applicationId = "com.ehs.study"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
