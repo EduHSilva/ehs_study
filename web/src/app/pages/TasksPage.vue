@@ -14,7 +14,7 @@ import type { Task, TaskType } from '../features/tasks/types'
 
 defineEmits<{ navigate: [page: AppPage] }>()
 const { t, locale } = useI18n()
-const { items, loading, pageLoading, calendarLoading, page, total, lastPage, canGoPrev, canGoNext, error, savingId, deletingId, copied, pendingCount, recurringCount, anchor, mode, calendar, selectedDay, projectFilter, formOpen, title, details, startDate, endDate, type, recurrenceDays, recurrenceDayOfMonth, weeklyGoal, projectId, stageId, projectOptions, stages, projectName, stageName, creating, updating, editingId, editingTask, formError, todayKey, isDone, canToggle, statsOpen, statsLoading, statsTasks, statsError, toggleStats, load, goToPage, navigate, jumpTo, setMode, toggle, toggleDetailsCheck, copyTasks, remove, toggleForm, create, openEdit, submitForm } = useTasks()
+const { items, loading, pageLoading, calendarLoading, page, total, lastPage, canGoPrev, canGoNext, error, savingId, deletingId, copied, pendingCount, recurringCount, anchor, mode, calendar, selectedDay, projectFilter, viewMode, typeFilter, searchQuery, formOpen, title, details, startDate, endDate, type, recurrenceDays, recurrenceDayOfMonth, weeklyGoal, projectId, stageId, projectOptions, stages, projectName, stageName, creating, updating, editingId, editingTask, formError, todayKey, isDone, canToggle, statsOpen, statsLoading, statsTasks, statsError, toggleStats, load, goToPage, navigate, jumpTo, setMode, setViewMode, toggle, toggleDetailsCheck, copyTasks, remove, toggleForm, create, openEdit, submitForm } = useTasks()
 onMounted(load)
 
 // Os checkboxes vêm do `v-html`, então o clique é delegado: o índice do item no texto vai junto
@@ -83,11 +83,12 @@ const statusLabel = (status: string) => t(`dayStatus_${status}`)
 const isToday = (key: string) => key === todayKey.value
 const selectedDateLabel = computed(() => (selectedDay.value ? formatTaskPeriod(parseDayKey(selectedDay.value).toISOString(), null) : ''))
 const clearDay = () => { if (selectedDay.value) void jumpTo(selectedDay.value) }
-// O dia que a linha representa — e que o checkbox vai marcar. Sem dia selecionado a `UNIQUE` cobre
-// um intervalo, então a data fica por conta da linha de período; numa recorrente só faz sentido
+// O dia que a linha representa — e que o checkbox vai marcar. No modo "Todas" o dia selecionado
+// no calendário é ignorado (o toggle age em hoje). Sem dia selecionado a `UNIQUE` cobre um
+// intervalo, então a data fica por conta da linha de período; numa recorrente só faz sentido
 // mostrar hoje quando a task realmente cai hoje (uma semanal de terça não tem dia na sexta).
 const rowDay = (item: Task): string => {
-  if (selectedDay.value) return selectedDay.value
+  if (viewMode.value === 'calendar' && selectedDay.value) return selectedDay.value
   if (!isRecurringType(item.type)) return ''
   return scheduledOn(item, todayKey.value) ? todayKey.value : ''
 }
@@ -119,11 +120,19 @@ const taskPeriodLabel = (item: Task): string => {
     <template v-else>
 
     <div class="task-toolbar">
+      <div class="mode-switch task-view-switch">
+        <button type="button" :class="{ selected: viewMode === 'calendar' }" :aria-pressed="viewMode === 'calendar'" @click="setViewMode('calendar')">{{ t('tasksViewCalendar') }}</button>
+        <button type="button" :class="{ selected: viewMode === 'all' }" :aria-pressed="viewMode === 'all'" @click="setViewMode('all')">{{ t('tasksViewAll') }}</button>
+      </div>
       <label class="field task-filter"><span>{{ t('taskFilterProject') }}</span><select v-model="projectFilter" class="select"><option value="">{{ t('taskFilterAll') }}</option><option v-for="project in projectOptions" :key="project.id" :value="project.id">{{ project.title }}</option></select></label>
+      <template v-if="viewMode === 'all'">
+        <label class="field task-filter"><span>{{ t('taskFilterType') }}</span><select v-model="typeFilter" class="select"><option value="all">{{ t('taskFilterTypeAll') }}</option><option value="recurring">{{ t('taskFilterTypeRecurring') }}</option><option value="unique">{{ t('taskFilterTypeUnique') }}</option></select></label>
+        <label class="field task-search"><span>{{ t('taskSearchLabel') }}</span><input v-model="searchQuery" type="search" :placeholder="t('taskSearchPlaceholder')" /></label>
+      </template>
       <button class="button secondary" :aria-expanded="statsOpen" @click="toggleStats">{{ t('taskStatsToggle') }}</button>
     </div>
 
-    <article class="card calendar-card" :aria-busy="calendarLoading">
+    <article v-if="viewMode === 'calendar'" class="card calendar-card" :aria-busy="calendarLoading">
       <div class="calendar-head">
         <div class="calendar-nav">
           <button class="round" :disabled="calendarLoading" :aria-label="t('calendarPrev')" @click="navigate(-1)">‹</button>

@@ -92,8 +92,9 @@ class TasksRepository(private val api: TasksApi) {
     }
 
     /**
-     * Acervo inteiro para o Kanban, sem recorte de período. A janela larga evita o padrão
-     * `[hoje, +7 dias]` do back e, se o filtro de período falhar, cai para a listagem sem params.
+     * Acervo inteiro (Kanban e modo "Todas" da tela de Tarefas), sem recorte de período. A janela
+     * larga evita o padrão `[hoje, +7 dias]` do back e, se o filtro de período falhar, cai para a
+     * listagem sem params.
      */
     suspend fun getAll(): List<Task> {
         val today = LocalDate.now()

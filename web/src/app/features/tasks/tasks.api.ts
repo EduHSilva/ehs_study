@@ -195,8 +195,9 @@ export async function getTasksForProject(projectId: string, size = RANGE_PAGE_SI
   return tasks.filter(task => task.status !== 'DELETED')
 }
 
-// O Kanban mostra todas as tarefas, sem recorte de período. A janela larga evita o padrão
-// `[hoje, +7 dias]` do back e, se o filtro de período falhar, cai para a listagem sem params.
+// Acervo inteiro (Kanban e modo "Todas" da tela de Tarefas), sem recorte de período. A janela
+// larga evita o padrão `[hoje, +7 dias]` do back e, se o filtro de período falhar, cai para a
+// listagem sem params.
 export async function getAllTasks(size = RANGE_PAGE_SIZE): Promise<Task[]> {
   const today = new Date()
   const wideFrom = dayKey(new Date(today.getFullYear() - 2, 0, 1))

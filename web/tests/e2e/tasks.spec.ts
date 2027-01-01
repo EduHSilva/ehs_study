@@ -262,3 +262,148 @@ test('estatística de recorrente sem prazo final conta os dias da janela', async
   await expect(stats).toContainText('2 dia(s) concluído(s)')
   await expect(stats).toContainText('8 dia(s) não concluído(s)')
 })
+
+const MONTH_DAY = new Date().getDate() === 15 ? 20 : 15
+
+function monthlyTask(): MockTask {
+  const start = new Date()
+  start.setDate(start.getDate() - 40)
+  return {
+    id: 'task-monthly',
+    title: 'Revisar revisão mensal',
+    details: null,
+    createdDate: start.toISOString(),
+    startDate: start.toISOString(),
+    endDate: null,
+    type: 'MONTHLY',
+    status: 'PENDING',
+    recurrenceDayOfMonth: MONTH_DAY,
+    projectId: null,
+    stageId: null,
+    dailyStatistics: null,
+    dailyCompletions: []
+  }
+}
+
+async function switchToAll(page: Parameters<typeof signIn>[0]) {
+  await page.locator('.task-view-switch').getByRole('button', { name: 'Todas' }).click()
+  await expect(page.locator('.calendar-card')).toHaveCount(0)
+}
+
+test('modo Todas encontra e edita tarefa recorrente fora do dia atual', async ({ page }) => {
+  const state = stateWithTask()
+  state.tasks = [structuredClone(TASK), monthlyTask()]
+  await signIn(page)
+  await mockApi(page, state)
+  await openTasks(page)
+
+  await expect(page.locator('.calendar-card')).toBeVisible()
+  await expect(page.locator('.task-row')).toHaveCount(1)
+  await expect(page.getByText('Revisar revisão mensal')).toBeHidden()
+
+  await switchToAll(page)
+  await expect(page.locator('.task-row').filter({ hasText: 'Revisar revisão mensal' })).toBeVisible()
+
+  const line = page.locator('.task-line', { hasText: 'Revisar revisão mensal' })
+  await line.locator('.task-edit').click()
+  const form = page.locator('.task-form')
+  await expect(form.getByLabel('Título da tarefa')).toHaveValue('Revisar revisão mensal')
+  await expect(form.getByLabel('Dia do mês')).toHaveValue(String(MONTH_DAY))
+
+  await form.getByLabel('Título da tarefa').fill('Revisão mensal editada')
+  await form.getByLabel('Dia do mês').fill('18')
+  await form.getByRole('button', { name: 'Salvar alterações' }).click()
+
+  await expect.poll(() => state.tasks?.find(task => task.id === 'task-monthly')).toMatchObject({
+    title: 'Revisão mensal editada',
+    recurrenceDayOfMonth: 18
+  })
+  await expect(page.locator('.task-row').filter({ hasText: 'Revisão mensal editada' })).toBeVisible()
+  await expect(page.locator('.task-line', { hasText: 'Revisar revisão mensal' })).toHaveCount(0)
+  await expect(page.locator('.task-form')).toBeHidden()
+  // Continua no modo "Todas" depois de salvar.
+  await expect(page.locator('.calendar-card')).toHaveCount(0)
+  await expect(page.locator('.task-view-switch').getByRole('button', { name: 'Todas' }))
+    .toHaveAttribute('aria-pressed', 'true')
+})
+
+test('modo Todas filtra por tipo e busca por título', async ({ page }) => {
+  const daily: MockTask = {
+    id: 'task-daily',
+    title: 'Ler artigo diário',
+    createdDate: now.toISOString(),
+    startDate: now.toISOString(),
+    endDate: null,
+    type: 'DAILY',
+    status: 'PENDING',
+    projectId: null,
+    stageId: null,
+    dailyStatistics: null,
+    dailyCompletions: []
+  }
+  const state = stateWithTask()
+  state.tasks = [structuredClone(TASK), monthlyTask(), daily]
+  await signIn(page)
+  await mockApi(page, state)
+  await openTasks(page)
+  await switchToAll(page)
+
+  const toolbar = page.locator('.task-toolbar')
+  await expect(page.locator('.task-row')).toHaveCount(3)
+
+  await toolbar.getByLabel('Tipo').selectOption('recurring')
+  await expect(page.locator('.task-row')).toHaveCount(2)
+  await expect(page.locator('.task-row').filter({ hasText: 'Revisar revisão mensal' })).toBeVisible()
+  await expect(page.locator('.task-row').filter({ hasText: 'Ler artigo diário' })).toBeVisible()
+
+  await toolbar.getByLabel('Tipo').selectOption('unique')
+  await expect(page.locator('.task-row')).toHaveCount(1)
+  await expect(page.locator('.task-row')).toContainText('Revisar capítulo 2')
+
+  await toolbar.getByLabel('Tipo').selectOption('all')
+  await expect(page.locator('.task-row')).toHaveCount(3)
+
+  const search = toolbar.getByLabel('Buscar tarefas')
+  await search.fill('  CAPITULO ')
+  await expect(page.locator('.task-row')).toHaveCount(1)
+  await expect(page.locator('.task-row')).toContainText('Revisar capítulo 2')
+
+  await search.fill('artigo')
+  await expect(page.locator('.task-row')).toHaveCount(1)
+  await expect(page.locator('.task-row')).toContainText('Ler artigo diário')
+
+  // Projeto + tipo + busca combinam com lógica AND e a busca volta para os itens que casam.
+  await search.fill('')
+  await toolbar.getByLabel('Tipo').selectOption('recurring')
+  await toolbar.getByLabel('Projeto ou curso').selectOption('project-1')
+  await expect(page.locator('.task-row')).toHaveCount(0)
+  await expect(page.locator('.empty-note')).toContainText('Nenhuma tarefa')
+})
+
+test('criar no modo Todas permanece em Todas e alternar para Calendário funciona', async ({ page }) => {
+  const state = stateWithTask()
+  await signIn(page)
+  await mockApi(page, state)
+  await openTasks(page)
+
+  await switchToAll(page)
+  await page.locator('.floating-add').click()
+  const form = page.locator('.task-form')
+  await form.getByLabel('Título da tarefa').fill('Nova tarefa no modo todas')
+  await form.getByRole('button', { name: 'Adicionar tarefa' }).click()
+
+  await expect.poll(() => state.tasks?.length).toBe(2)
+  await expect(page.locator('.task-row').filter({ hasText: 'Nova tarefa no modo todas' })).toBeVisible()
+  await expect(form.getByLabel('Título da tarefa')).toHaveValue('')
+  await expect(page.locator('.calendar-card')).toHaveCount(0)
+
+  await page.locator('.task-view-switch').getByRole('button', { name: 'Calendário' }).click()
+  await expect(page.locator('.calendar-card')).toBeVisible()
+  // O estado do calendário (dia selecionado) foi preservado ao ir e voltar.
+  await expect(page.locator('.calendar-filter')).toContainText('Filtrando por')
+  await expect(page.locator('.task-view-switch').getByRole('button', { name: 'Calendário' }))
+    .toHaveAttribute('aria-pressed', 'true')
+
+  await switchToAll(page)
+  await expect(page.locator('.task-row').filter({ hasText: 'Nova tarefa no modo todas' })).toBeVisible()
+})

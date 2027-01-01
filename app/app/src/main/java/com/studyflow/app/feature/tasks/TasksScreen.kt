@@ -88,6 +88,7 @@ import com.studyflow.app.domain.tasks.StudyCalendar
 import com.studyflow.app.domain.tasks.StudyCalendar.CalendarMode
 import com.studyflow.app.domain.tasks.TaskFormat
 import com.studyflow.app.domain.tasks.TaskStats
+import com.studyflow.app.domain.tasks.TaskTypeFilter
 import com.studyflow.app.ui.appViewModel
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -375,36 +376,72 @@ fun TasksScreen() {
             }
 
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    PickerField(
-                        label = s["taskFilterProject"],
-                        value = state.projects.firstOrNull { it.id == state.projectFilter }?.title
-                            ?: s["taskFilterAll"],
-                        options = listOf(s["taskFilterAll"]) + state.projects.map { it.title },
-                        onSelect = { index ->
-                            vm.setProjectFilter(if (index == 0) null else state.projects[index - 1].id)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedButton(
-                        onClick = vm::toggleStats,
-                        shape = RoundedCornerShape(12.dp),
-                    ) { Text(s["taskStatsToggle"]) }
-                }
+                SegmentedToggle(
+                    options = listOf(s["tasksViewCalendar"], s["tasksViewAll"]),
+                    selectedIndex = if (state.viewMode == TasksView.CALENDAR) 0 else 1,
+                    onSelect = { index ->
+                        vm.setViewMode(if (index == 0) TasksView.CALENDAR else TasksView.ALL)
+                    },
+                )
             }
 
             item {
-                CalendarCard(
-                    state = state,
-                    onNavigate = vm::navigate,
-                    onModeChange = vm::setMode,
-                    onDayClick = vm::jumpTo,
-                    onClearFilter = vm::clearDayFilter,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PickerField(
+                            label = s["taskFilterProject"],
+                            value = state.projects.firstOrNull { it.id == state.projectFilter }?.title
+                                ?: s["taskFilterAll"],
+                            options = listOf(s["taskFilterAll"]) + state.projects.map { it.title },
+                            onSelect = { index ->
+                                vm.setProjectFilter(if (index == 0) null else state.projects[index - 1].id)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            onClick = vm::toggleStats,
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text(s["taskStatsToggle"]) }
+                    }
+                    if (state.viewMode == TasksView.ALL) {
+                        val typeFilters = listOf(
+                            TaskTypeFilter.ALL to "taskFilterTypeAll",
+                            TaskTypeFilter.RECURRING to "taskFilterTypeRecurring",
+                            TaskTypeFilter.UNIQUE to "taskFilterTypeUnique",
+                        )
+                        PickerField(
+                            label = s["taskFilterType"],
+                            value = s[typeFilters.first { it.first == state.typeFilter }.second],
+                            options = typeFilters.map { s[it.second] },
+                            onSelect = { index -> vm.setTypeFilter(typeFilters[index].first) },
+                        )
+                        OutlinedTextField(
+                            shape = RoundedCornerShape(12.dp),
+                            value = state.searchQuery,
+                            onValueChange = vm::setSearchQuery,
+                            label = { Text(s["taskSearchLabel"]) },
+                            placeholder = { Text(s["taskSearchPlaceholder"]) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            if (state.viewMode == TasksView.CALENDAR) {
+                item {
+                    CalendarCard(
+                        state = state,
+                        onNavigate = vm::navigate,
+                        onModeChange = vm::setMode,
+                        onDayClick = vm::jumpTo,
+                        onClearFilter = vm::clearDayFilter,
+                    )
+                }
             }
 
             if (state.statsOpen) {
@@ -429,7 +466,7 @@ fun TasksScreen() {
                                     saving = state.savingId == task.id,
                                     deleting = state.deletingId == task.id,
                                     enabled = vm.canToggle(task),
-                                    selectedDay = state.selectedDay,
+                                    selectedDay = if (state.viewMode == TasksView.ALL) null else state.selectedDay,
                                     todayKey = state.todayKey,
                                     projectName = state.projects.firstOrNull { it.id == task.projectId }?.title,
                                     stageName = task.projectId?.let { pid ->

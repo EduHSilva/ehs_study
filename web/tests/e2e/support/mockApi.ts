@@ -51,9 +51,12 @@ export interface MockTask {
   createdDate?: string | null
   startDate?: string | null
   endDate?: string | null
-  type: 'UNIQUE' | 'DAILY'
+  type: 'UNIQUE' | 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'WEEKLY_GOAL'
   status: string
   completedDate?: string | null
+  recurrenceDays?: number[] | null
+  recurrenceDayOfMonth?: number | null
+  weeklyGoal?: number | null
   projectId?: string | null
   stageId?: string | null
   dailyStatistics?: unknown
