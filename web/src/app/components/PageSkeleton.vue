@@ -3,7 +3,7 @@
 // continua visível: só o conteúdo é trocado, então a navegação não pisca a tela inteira.
 withDefaults(defineProps<{
   label: string
-  layout?: 'dashboard' | 'split' | 'list' | 'board'
+  layout?: 'dashboard' | 'split' | 'list'
 }>(), { layout: 'list' })
 </script>
 
@@ -49,14 +49,6 @@ withDefaults(defineProps<{
         <span class="skeleton skeleton-title" />
         <span v-for="line in 4" :key="line" class="skeleton skeleton-line" :class="{ short: line === 4 }" />
         <span class="skeleton skeleton-block" />
-      </div>
-    </template>
-
-    <template v-else-if="layout === 'board'">
-      <div v-for="n in 4" :key="n" class="skeleton-card skeleton-column">
-        <span class="skeleton skeleton-title short" />
-        <span class="skeleton skeleton-column-card" />
-        <span class="skeleton skeleton-column-card" />
       </div>
     </template>
 

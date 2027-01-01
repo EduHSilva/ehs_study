@@ -104,8 +104,8 @@ app/app/src/main/java/com/studyflow/app/
   (`TaskFormat.kt`) e validação de formulários (`AuthValidation.kt`) são puras (sem Android) e
   cobertas por testes JVM.
 - **Navegação**: Navigation Compose com barra inferior única de 5 abas (Início, Tarefas, Anotações,
-  Pomodoro e Mais). O hub "Mais" (`feature/more/MoreScreen.kt`) agrupa Projetos, Kanban,
-  Flashcards, Perfil, idioma/tema e sair; telas secundárias mantêm a barra inferior e ganham
+  Pomodoro e Mais). O hub "Mais" (`feature/more/MoreScreen.kt`) agrupa Projetos, Flashcards,
+  Perfil, idioma/tema e sair; telas secundárias mantêm a barra inferior e ganham
   botão de voltar na top bar. A tela de revisão existe e compila, mas ainda não está exposta na
   navegação.
 

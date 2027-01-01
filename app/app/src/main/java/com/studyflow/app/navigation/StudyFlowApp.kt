@@ -58,7 +58,6 @@ import com.studyflow.app.feature.auth.SessionViewModel
 import com.studyflow.app.feature.credits.PlanLimitDialog
 import com.studyflow.app.feature.dashboard.DashboardScreen
 import com.studyflow.app.feature.flashcards.FlashcardsScreen
-import com.studyflow.app.feature.kanban.KanbanScreen
 import com.studyflow.app.feature.more.MoreScreen
 import com.studyflow.app.feature.notes.NotesLeaveGuard
 import com.studyflow.app.feature.notes.NotesNavigation
@@ -149,7 +148,6 @@ private fun MainScaffold(user: AuthUser, onLogout: () -> Unit) {
         Routes.NOTES -> s["notesTitle"]
         Routes.POMODORO -> s["pomodoro"]
         Routes.MORE -> s["more"]
-        Routes.KANBAN -> s["kanban"]
         Routes.FLASHCARDS -> s["flashcardsTitle"]
         Routes.PROJECTS, Routes.PROJECT_DETAIL -> s["projectsTitle"]
         Routes.PROFILE -> s["profileTitle"]
@@ -230,7 +228,6 @@ private fun MainScaffold(user: AuthUser, onLogout: () -> Unit) {
                             onLogout = onLogout,
                         )
                     }
-                    composable(Routes.KANBAN) { KanbanScreen() }
                     composable(Routes.FLASHCARDS) { FlashcardsScreen() }
                     composable(Routes.PROJECTS) {
                         ProjectsScreen(onOpenProject = { id -> navController.navigate(Routes.projectDetail(id)) })

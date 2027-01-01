@@ -3,10 +3,8 @@ package com.studyflow.app.feature.more
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Style
-import androidx.compose.material.icons.outlined.ViewKanban
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -85,27 +82,12 @@ fun MoreScreen(
                 subtitle = s["moreProjectsHint"],
                 onClick = { onOpen(Routes.PROJECTS) },
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                FeatureTile(
-                    icon = Icons.Outlined.ViewKanban,
-                    title = s["kanban"],
-                    subtitle = s["moreKanbanHint"],
-                    onClick = { onOpen(Routes.KANBAN) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-                FeatureTile(
-                    icon = Icons.Outlined.Style,
-                    title = s["flashcardsTitle"],
-                    subtitle = s["moreFlashcardsHint"],
-                    onClick = { onOpen(Routes.FLASHCARDS) },
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-            }
+            FeatureCard(
+                icon = Icons.Outlined.Style,
+                title = s["flashcardsTitle"],
+                subtitle = s["moreFlashcardsHint"],
+                onClick = { onOpen(Routes.FLASHCARDS) },
+            )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -231,40 +213,6 @@ private fun FeatureCard(
                 contentDescription = null,
                 tint = StudyFlowTheme.colors.subtle,
             )
-        }
-    }
-}
-
-@Composable
-private fun FeatureTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, StudyFlowTheme.colors.border),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            IconBadge(icon)
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }
