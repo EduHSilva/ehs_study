@@ -6,7 +6,7 @@ import type { ProjectStatus } from '../features/projects/types'
 
 defineEmits<{ navigate:[page:AppPage] }>()
 const { t, locale } = useI18n()
-const { projects, details, selectedId, loading, savingStageId, savingVersionId, savingNewStage, savingNewVersion, savingProject, error, tasksLoading, tasksError, projectTasks, stageTasks, unassignedTasks, isTaskDone, load, selectProject, createProject, saveProject, toggleProjectStatus, removeProject, createStage, createVersion, toggleStage, saveStageTitle, updateVersion } = useProjects()
+const { projects, details, selectedId, loading, savingStageId, savingVersionId, savingNewStage, savingNewVersion, savingProject, error, tasksLoading, tasksError, projectTasks, stageTasks, unassignedTasks, isTaskDone, load, selectProject, createProject, saveProject, setProjectStatus, removeProject, createStage, createVersion, toggleStage, saveStageTitle, updateVersion } = useProjects()
 onMounted(load)
 
 const MAX_MODULES = 50
@@ -58,8 +58,9 @@ const beginStageEdit = (stage: { id: string; name: string }) => {
 const submitStageTitle = async (stageId: string) => {
   if (await saveStageTitle(stageId, stageTitleDraft.value)) editingStageId.value = null
 }
-const submitProjectStatus = async () => {
-  await toggleProjectStatus()
+const statusOptions: ProjectStatus[] = ['Pendente', 'Em andamento', 'Concluído']
+const submitProjectStatus = async (status: ProjectStatus) => {
+  await setProjectStatus(status)
 }
 const submitProjectDelete = async () => {
   if (await removeProject()) confirmingDelete.value = false
@@ -185,7 +186,13 @@ const saveVersion = async (id: string) => {
         <div class="card-title"><div><h2>{{details.project.title}}</h2><p>{{ t('advisorLabel') }} {{details.project.advisor || t('noAdvisor')}}</p><a v-if="details.project.link" class="project-link" :href="details.project.link" target="_blank" rel="noopener noreferrer">{{ t('openProjectLink') }} ↗</a></div><span class="priority" :class="statusClass(details.project.status)">{{ statusLabel(details.project.status) }}</span></div>
         <div class="project-actions">
           <button class="chip" type="button" @click="beginProjectEdit">✎ {{ t('editProjectAction') }}</button>
-          <button class="chip" type="button" :disabled="savingProject" @click="submitProjectStatus">{{ details.project.status === 'Concluído' ? t('reopenProjectAction') : t('archiveProjectAction') }}</button>
+          <div class="project-status">
+            <span class="project-status-label">{{ t('projectStatusLabel') }}</span>
+            <div class="project-status-options" role="group" :aria-label="t('projectStatusLabel')">
+              <button v-for="option in statusOptions" :key="option" type="button" class="chip" :class="{ active: details.project.status === option }" :aria-pressed="details.project.status === option" :disabled="savingProject" @click="submitProjectStatus(option)">{{ statusLabel(option) }}</button>
+            </div>
+            <small v-if="savingProject" class="project-status-saving">{{ t('saving') }}</small>
+          </div>
           <template v-if="confirmingDelete">
             <span class="delete-confirm">{{ t('deleteProjectConfirm') }}</span>
             <button class="chip danger" type="button" :disabled="savingProject" @click="submitProjectDelete">{{ t('deleteAction') }}</button>
@@ -283,6 +290,10 @@ const saveVersion = async (id: string) => {
 .project-create-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px}
 .project-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .project-actions .chip:disabled{opacity:.55;cursor:default}
+.project-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.project-status-label{color:var(--color-muted);font:600 12px var(--font-body)}
+.project-status-options{display:flex;flex-wrap:wrap;gap:6px}
+.project-status-saving{color:var(--color-muted);font-size:12px}
 .chip.danger{border-color:var(--color-danger);color:var(--color-danger)}
 .chip.danger:hover{background:var(--color-danger-soft);color:var(--color-danger)}
 .delete-confirm{color:var(--color-danger);font-size:13px}

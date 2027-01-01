@@ -203,14 +203,9 @@ class ProjectDetailViewModel(
         }
     }
 
-    fun toggleProjectStatus() {
+    fun setProjectStatus(status: ProjectStatus) {
         val details = _state.value.details ?: return
-        if (_state.value.savingProject) return
-        val next = if (details.project.status == ProjectStatus.DONE) {
-            ProjectStatus.WAITING
-        } else {
-            ProjectStatus.DONE
-        }
+        if (_state.value.savingProject || details.project.status == status) return
         _state.update { it.copy(savingProject = true, errorKey = null) }
         viewModelScope.launch {
             try {
@@ -218,7 +213,7 @@ class ProjectDetailViewModel(
                     id = projectId,
                     title = details.project.title,
                     advisor = details.project.advisor,
-                    status = next,
+                    status = status,
                 )
                 _state.update { it.copy(details = updated) }
             } catch (e: CancellationException) {

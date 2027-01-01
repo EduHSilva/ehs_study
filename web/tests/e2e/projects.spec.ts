@@ -221,12 +221,35 @@ test('conclui projeto e ele vai para o fim da lista', async ({ page }) => {
   await expect(list.nth(1)).toContainText('Zeta')
 
   await list.nth(1).click()
-  await page.getByRole('button', { name: 'Concluir projeto ou curso' }).click()
+  await page.getByRole('group', { name: 'Status do projeto' }).getByRole('button', { name: 'Concluído' }).click()
 
   await expect(list.nth(0)).toContainText('Alpha')
   await expect(list.nth(1)).toContainText('Zeta')
   await expect(list.nth(1)).toContainText('Concluído')
   expect(state.projectDetails['project-z'].status).toBe('DONE')
+})
+
+test('muda projeto para em andamento e ele desce na lista', async ({ page }) => {
+  const alpha = { id: 'project-a', title: 'Alpha', status: 'WAITING', progress: 0, advisor: '', stages: [], versions: [] }
+  const beta = { id: 'project-b', title: 'Beta', status: 'WAITING', progress: 0, advisor: '', stages: [], versions: [] }
+  const state = { folders: [], projects: [alpha, beta], projectDetails: { 'project-a': alpha, 'project-b': beta } }
+  await signIn(page)
+  await mockApi(page, state)
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Projetos' }).click()
+  const list = page.locator('.project-list button.project')
+  await expect(list.nth(0)).toContainText('Alpha')
+  await list.nth(0).click()
+
+  const statusGroup = page.getByRole('group', { name: 'Status do projeto' })
+  await expect(statusGroup.getByRole('button', { name: 'Pendente' })).toHaveAttribute('aria-pressed', 'true')
+  await statusGroup.getByRole('button', { name: 'Em andamento' }).click()
+
+  await expect(statusGroup.getByRole('button', { name: 'Em andamento' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(list.nth(0)).toContainText('Beta')
+  await expect(list.nth(1)).toContainText('Alpha')
+  expect(state.projectDetails['project-a'].status).toBe('WORKING')
 })
 
 test('exclui projeto após confirmar', async ({ page }) => {
