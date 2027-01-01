@@ -54,10 +54,12 @@ import com.studyflow.app.core.ui.components.ContentCard
 import com.studyflow.app.core.ui.components.DateTimeField
 import com.studyflow.app.core.ui.components.EmptyNote
 import com.studyflow.app.core.ui.components.ErrorBanner
+import com.studyflow.app.core.ui.components.FieldLabel
 import com.studyflow.app.core.ui.components.LinkButton
 import com.studyflow.app.core.ui.components.LoadingScreen
 import com.studyflow.app.core.ui.components.ProgressRing
 import com.studyflow.app.core.ui.components.RefreshableLazyColumn
+import com.studyflow.app.core.ui.components.SegmentedToggle
 import com.studyflow.app.core.ui.components.Tag
 import com.studyflow.app.core.ui.theme.StudyFlowTheme
 import com.studyflow.app.data.model.ProjectStage
@@ -356,20 +358,6 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                         Text(s["editProjectAction"], style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
-                        onClick = vm::toggleProjectStatus,
-                        enabled = !state.savingProject,
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Text(
-                            if (details.project.status == ProjectStatus.DONE) {
-                                s["reopenProjectAction"]
-                            } else {
-                                s["archiveProjectAction"]
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                    OutlinedButton(
                         onClick = { confirmingDelete = true },
                         enabled = !state.savingProject,
                         shape = RoundedCornerShape(12.dp),
@@ -381,6 +369,31 @@ fun ProjectDetailScreen(projectId: String, onBack: () -> Unit, onManageTasks: ()
                         )
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                FieldLabel(s["projectStatusLabel"])
+                Spacer(Modifier.height(6.dp))
+                SegmentedToggle(
+                    options = listOf(
+                        s["projectStatusPending"],
+                        s["projectStatusInProgress"],
+                        s["projectStatusDone"],
+                    ),
+                    selectedIndex = when (details.project.status) {
+                        ProjectStatus.WAITING -> 0
+                        ProjectStatus.WORKING -> 1
+                        ProjectStatus.DONE -> 2
+                    },
+                    onSelect = { index ->
+                        val next = when (index) {
+                            0 -> ProjectStatus.WAITING
+                            1 -> ProjectStatus.WORKING
+                            else -> ProjectStatus.DONE
+                        }
+                        vm.setProjectStatus(next)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.savingProject,
+                )
             }
         }
 

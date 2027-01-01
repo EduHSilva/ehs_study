@@ -5,11 +5,18 @@ import { createProject as createProjectRequest, createStage as createStageReques
 import { getTasksForProject } from '../tasks/tasks.api'
 import { isTaskDone } from '../tasks/calendar'
 import type { Task } from '../tasks/types'
-import type { Project, ProjectDetails } from './types'
+import type { Project, ProjectDetails, ProjectStatus } from './types'
 
 // Pendentes primeiro, depois em andamento e concluídos no fim; cada grupo em ordem alfabética.
 const statusRank = (status: Project['status']) =>
   status === 'Concluído' ? 2 : status === 'Em andamento' ? 1 : 0
+
+// O domínio usa os rótulos em pt-BR; a API espera o enum em inglês.
+const STATUS_TO_API: Record<ProjectStatus, 'WAITING' | 'WORKING' | 'DONE'> = {
+  Pendente: 'WAITING',
+  'Em andamento': 'WORKING',
+  Concluído: 'DONE'
+}
 
 const sortProjects = (list: Project[]): Project[] =>
   [...list].sort((a, b) => {
@@ -215,16 +222,16 @@ export function useProjects() {
     }
   }
 
-  const toggleProjectStatus = async (): Promise<boolean> => {
+  const setProjectStatus = async (status: ProjectStatus): Promise<boolean> => {
     if (!details.value || !selectedId.value) return false
-    const done = details.value.project.status === 'Concluído'
+    if (details.value.project.status === status) return true
     savingProject.value = true
     error.value = null
     try {
       applyProjectUpdate(await updateProjectRequest(selectedId.value, {
         title: details.value.project.title,
         advisor: details.value.project.advisor,
-        status: done ? 'WAITING' : 'DONE'
+        status: STATUS_TO_API[status]
       }))
       return true
     } catch {
@@ -363,7 +370,7 @@ export function useProjects() {
     loadTasks,
     createProject,
     saveProject,
-    toggleProjectStatus,
+    setProjectStatus,
     removeProject,
     createStage,
     createVersion,
